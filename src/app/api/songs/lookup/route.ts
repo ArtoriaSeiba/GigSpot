@@ -32,12 +32,13 @@ async function searchItunes(title: string, artist: string, signal: AbortSignal):
   if (!Array.isArray(body.results)) throw new Error("Invalid catalog response");
 
   const query = normalized(title);
+  const titleWords = query.split(" ").filter(Boolean);
   const performer = normalized(artist);
   const matches: RecordingMatch[] = body.results.flatMap((track) => {
     if (track?.kind !== "song" || !Number.isSafeInteger(track.trackId) ||
         typeof track.trackName !== "string" || typeof track.artistName !== "string") return [];
     const name = normalized(track.trackName);
-    if (!query.split(" ").every((word) => name.includes(word)) || (performer && !normalized(track.artistName).includes(performer))) return [];
+    if (!titleWords.every((word) => name.includes(word)) || (performer && !normalized(track.artistName).includes(performer))) return [];
     const length = track.trackTimeMillis ?? 0;
     return [{
       source: "itunes" as const, id: String(track.trackId), title: track.trackName.slice(0, 191),
@@ -149,7 +150,7 @@ export async function GET(req: Request) {
   const query = new URL(req.url).searchParams;
   const apiKey = process.env.GETSONGBPM_API_KEY?.trim();
   const freqBlogKey = process.env.FREQBLOG_API_KEY?.trim();
-  if (!query.has("title")) return Response.json({
+  if (!query.has("title") && !query.has("artist")) return Response.json({
     keyTempo: Boolean(apiKey || freqBlogKey),
     freqBlog: Boolean(freqBlogKey),
     getSongBpm: Boolean(apiKey),
@@ -180,7 +181,8 @@ export async function GET(req: Request) {
     return Response.json({ error: "Could not look up the key and BPM. You can still save this recording." }, { status: 502 });
   }
 
-  if (!normalized(title)) return Response.json({ matches: [] });
+  const hasTitle = Boolean(normalized(title));
+  if (!hasTitle && !normalized(artist)) return Response.json({ matches: [] });
   let catalogAvailable = true;
   try {
     const matches = await searchItunes(title, artist, signal);
@@ -188,7 +190,7 @@ export async function GET(req: Request) {
   } catch {
     catalogAvailable = false;
   }
-  if (apiKey && !req.signal.aborted) {
+  if (apiKey && hasTitle && !req.signal.aborted) {
     try {
       const matches = await searchGetSong(title, artist, apiKey, AbortSignal.any([req.signal, AbortSignal.timeout(4500)]));
       if (matches.length) return Response.json({ matches: matches.slice(0, 8) });

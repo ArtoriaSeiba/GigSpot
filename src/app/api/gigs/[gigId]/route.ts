@@ -78,16 +78,19 @@ async function setlistMutation(
 
       if (method === "POST") {
         if (typeof body?.songId !== "string") return NextResponse.json({ error: "Choose a song to add." }, { status: 400 });
-        const song = await tx.song.findUnique({ where: { id: body.songId, bandId }, select: { id: true } });
+        const song = await tx.song.findUnique({ where: { id: body.songId, bandId } });
         if (!song) return NextResponse.json({ error: "Song not found." }, { status: 404 });
-        const setlist = await tx.setlist.findFirst({ where: ownedList, orderBy: { id: "asc" } })
-          ?? await tx.setlist.create({ data: { gig: { connect: { id: gigId, bandId } }, name: "Main Setlist" } });
-        const last = await tx.setlistSong.findFirst({ where: { setlistId: setlist.id, ...ownedEntry }, orderBy: { order: "desc" } });
-        const entry = await tx.setlistSong.create({
-          data: { setlist: { connect: { id: setlist.id, ...ownedList } }, song: { connect: { id: song.id, bandId } }, order: (last?.order ?? 0) + 1 },
-          include: { song: true },
+        // The gig is locked and the song was checked against the active band.
+        const { id: setlistId } = await tx.setlist.findFirst({
+          where: ownedList, orderBy: { id: "asc" }, select: { id: true },
+        }) ?? await tx.setlist.create({ data: { gigId, name: "Main Setlist" }, select: { id: true } });
+        const last = await tx.setlistSong.findFirst({
+          where: { setlistId, ...ownedEntry }, orderBy: { order: "desc" }, select: { order: true },
         });
-        return NextResponse.json(entry, { status: 201 });
+        const entry = await tx.setlistSong.create({
+          data: { setlistId, songId: song.id, order: (last?.order ?? 0) + 1 },
+        });
+        return NextResponse.json({ ...entry, song }, { status: 201 });
       }
 
       const rows: unknown = body?.reorderedSongs;
@@ -116,7 +119,7 @@ async function setlistMutation(
           AND entry.id IN (${Prisma.join([...ids])})
       `;
       return NextResponse.json({ success: true });
-    });
+    }, { maxWait: 5_000, timeout: 10_000 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "Song is already in the setlist." }, { status: 409 });

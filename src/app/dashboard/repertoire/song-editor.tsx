@@ -69,7 +69,7 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
   }, []);
 
   useEffect(() => {
-    if (mode !== "search" || titleQuery.trim().length < 2) return;
+    if (mode !== "search" || Math.max(titleQuery.trim().length, artistQuery.trim().length) < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearch({ busy: true });
@@ -273,14 +273,14 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
                   </span>
                 </label>
                 <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                  Artist (Optional)
-                  <input type="search" value={artistQuery} maxLength={191} placeholder="Filter by artist" className="workspace-input" onChange={(event) => {
+                  Artist
+                  <input type="search" value={artistQuery} maxLength={191} placeholder="e.g. Pierce the Veil" className="workspace-input" onChange={(event) => {
                     setSearch({});
                     setArtistQuery(event.target.value);
                   }} />
                 </label>
               </div>
-              <p role="status" className="text-sm text-zinc-400">{search.busy ? "Searching recordings…" : search.message || (search.matches?.length ? "Choose the artist and version you play." : "Type a song title to see matching recordings.")}</p>
+              <p role="status" className="text-sm text-zinc-400">{search.busy ? "Searching recordings…" : search.message || (search.matches?.length ? "Choose the recording you play." : "Search by song title, artist, or both.")}</p>
               {search.failed && <button type="button" className="workspace-secondary" onClick={() => {
                 setSearch({ busy: true });
                 setSearchAttempt((attempt) => attempt + 1);
