@@ -49,15 +49,15 @@ export default function BandManagementPage() {
   const [editInstrument, setEditInstrument] = useState("");
   const [isEditSubmitting, setIsEditSubmitting] = useState(false);
 
-  const fetchMembers = async () => {
+  const fetchMembers = async (signal?: AbortSignal) => {
     try {
-      const roleRes = await fetch("/api/band/role");
+      const roleRes = await fetch("/api/band/role", { signal });
       if (roleRes.ok) {
         const { role } = await roleRes.json();
         setBandRole(role);
       }
 
-      const res = await fetch("/api/band/members");
+      const res = await fetch("/api/band/members", { signal });
       if (res.ok) {
         const data = await res.json();
         setMembers(Array.isArray(data.members) ? data.members : []);
@@ -67,14 +67,18 @@ export default function BandManagementPage() {
         setError("You do not have permission to view this page. Admins only.");
       }
     } catch (e) {
-      console.error(e);
+      if (!signal?.aborted) console.error(e);
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchMembers();
+    const controller = new AbortController();
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return fetchMembers(controller.signal);
+    });
+    return () => controller.abort();
   }, []);
 
   const handleRemove = async (userId: string) => {

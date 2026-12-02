@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useState, useEffect, useRef, useId } from "react";
 import { bandRoleLabel } from "@/lib/utils";
 import { ChevronDown, Plus, Music2 } from "lucide-react";
@@ -86,8 +88,8 @@ export function BandSwitcher({ activeBandId }: { activeBandId: string | null }) 
       >
         <div className="flex items-center gap-3 overflow-hidden">
           {activeMembership.band.logoUrl ? (
-             <div className="w-8 h-8 rounded-lg overflow-hidden shrink-0">
-               <img src={activeMembership.band.logoUrl} alt="" className="w-full h-full object-cover" />
+             <div className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0">
+               <Image src={activeMembership.band.logoUrl} alt="" fill unoptimized className="object-cover" />
              </div>
           ) : (
             <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">

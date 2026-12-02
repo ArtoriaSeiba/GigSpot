@@ -5,17 +5,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthLayout } from "@/components/auth-layout";
 import { AuthMessage } from "@/components/auth-controls";
-import { inviteAuthCallback, inviteAuthHref } from "@/lib/band-link-invites";
+import { authHref, safeAuthCallback } from "@/lib/auth-callback";
 
 export default function ForgotPasswordPage() {
   return <Suspense fallback={<div className="workspace-shell min-h-dvh" />}><ForgotForm /></Suspense>;
 }
 
 function ForgotForm() {
-  const callback = inviteAuthCallback(useSearchParams().get("callbackUrl"));
+  const callback = safeAuthCallback(useSearchParams().get("callbackUrl"));
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -35,7 +34,6 @@ function ForgotForm() {
         setError(data.error || "Could not send the reset link. Try again.");
         return;
       }
-      if (process.env.NODE_ENV === "development" && typeof data.previewUrl === "string") setPreview(data.previewUrl);
       setSent(true);
     } catch {
       setError("Could not connect. Try again.");
@@ -48,14 +46,14 @@ function ForgotForm() {
     <AuthLayout title={sent ? "Check Your Email" : "Forgot Password"} description={sent
       ? "If an account exists for that address, you’ll receive a link to reset your password."
       : "Enter your email to request a password reset link."}>
-      {sent ? preview && <a href={preview} target="_blank" rel="noreferrer" className="workspace-secondary">Open Test Email</a> : (
+      {!sent && (
         <form onSubmit={submit} className="space-y-4">
           {error && <AuthMessage>{error}</AuthMessage>}
           <label className="grid gap-1.5 text-sm font-medium">Email<input type="email" name="email" autoComplete="email" required className="workspace-input" /></label>
           <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Sending…" : "Send Reset Link"}</button>
         </form>
       )}
-      <Link href={inviteAuthHref("/login", callback)} className="block text-sm font-semibold text-violet-200 hover:underline">Back To Sign In</Link>
+      <Link href={authHref("/login", callback)} className="block text-sm font-semibold text-violet-200 hover:underline">Back To Sign In</Link>
     </AuthLayout>
   );
 }

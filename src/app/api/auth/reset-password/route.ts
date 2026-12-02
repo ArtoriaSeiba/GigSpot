@@ -1,72 +1,45 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
 import { hash } from "bcrypt";
+import { prisma } from "@/lib/prisma";
+import { passwordResetPrefix, resetTokenDigest, validNewPassword } from "@/lib/password-reset";
 
-const prisma = new PrismaClient();
+class InvalidResetToken extends Error {}
 
 export async function POST(req: Request) {
+  const body = await req.json().catch(() => null);
+  const { token, password } = body ?? {};
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+    return NextResponse.json({ error: "Invalid or expired token" }, { status: 400 });
+  }
+  if (!validNewPassword(password)) {
+    return NextResponse.json({ error: "Use at least 8 characters and at most 72 UTF-8 bytes for your password." }, { status: 400 });
+  }
+
   try {
-    const { token, password } = await req.json();
+    const digest = resetTokenDigest(token);
+    const record = await prisma.verificationToken.findUnique({ where: { token: digest } });
+    if (!record?.identifier.startsWith(passwordResetPrefix) || record.expires <= new Date()) throw new InvalidResetToken();
+    const userId = record.identifier.slice(passwordResetPrefix.length);
+    const hashedPassword = await hash(password, 12);
 
-    if (!token || !password) {
-      return NextResponse.json({ error: "Missing token or password" }, { status: 400 });
-    }
-
-    // Find the token in the database
-    const verificationToken = await prisma.verificationToken.findFirst({
-      where: { token: token }
-    });
-
-    if (!verificationToken) {
-      return NextResponse.json({ error: "Invalid or expired token" }, { status: 400 });
-    }
-
-    // Check if expired
-    if (new Date() > verificationToken.expires) {
-      // Delete the expired token
-      await prisma.verificationToken.delete({
-        where: {
-          identifier_token: {
-            identifier: verificationToken.identifier,
-            token: verificationToken.token
-          }
-        }
+    await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      // Claim the user row first, matching the lock order used when issuing a link.
+      const user = await tx.user.updateMany({
+        where: { id: userId, password: { not: null } },
+        data: { password: hashedPassword, passwordChangedAt: now, emailVerified: now },
       });
-      return NextResponse.json({ error: "Token has expired" }, { status: 400 });
-    }
-
-    // Find the user by the identifier (which is their email)
-    const user = await prisma.user.findUnique({
-      where: { email: verificationToken.identifier }
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-
-    // Hash the new password
-    const hashedPassword = await hash(password, 10);
-
-    // Update the user's password
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { password: hashedPassword }
-    });
-
-    // Delete the token so it can't be used again
-    await prisma.verificationToken.delete({
-      where: {
-        identifier_token: {
-          identifier: verificationToken.identifier,
-          token: verificationToken.token
-        }
-      }
+      if (!user.count) throw new InvalidResetToken();
+      const consumed = await tx.verificationToken.deleteMany({
+        where: { token: digest, identifier: record.identifier, expires: { gt: new Date() } },
+      });
+      if (!consumed.count) throw new InvalidResetToken();
     });
 
     return NextResponse.json({ success: true, message: "Password updated successfully" });
-
-  } catch (error: any) {
-    console.error("Reset Password Error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  } catch (error) {
+    if (error instanceof InvalidResetToken) return NextResponse.json({ error: "Invalid or expired token" }, { status: 400 });
+    console.error("Password reset failed", error instanceof Error ? error.name : "Error");
+    return NextResponse.json({ error: "Could not reset your password." }, { status: 500 });
   }
 }

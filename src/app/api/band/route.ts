@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 
-const prisma = new PrismaClient();
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
@@ -34,8 +33,8 @@ export async function POST(req: Request) {
     cookieStore.set("activeBandId", band.id, { path: "/" });
 
     return NextResponse.json(band, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Band creation error:", error);
-    return NextResponse.json({ error: "Failed to create band: " + (error.message || error) }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create band" }, { status: 500 });
   }
 }

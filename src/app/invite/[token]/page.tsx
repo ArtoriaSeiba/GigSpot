@@ -86,7 +86,7 @@ function InviteCard({ token }: { token: string }) {
               </button>
             ) : (
               <div className="w-full space-y-3">
-                {callback && <GoogleContinue destination={callback} />}
+                {callback && preview?.googleEnabled && <GoogleContinue destination={callback} />}
                 <div className="grid grid-cols-2 gap-2">
                   <Link href={inviteAuthHref("/login", callback)} className="workspace-secondary">Sign In With Email</Link>
                   <Link href={inviteAuthHref("/register", callback)} className="workspace-secondary">Create Account</Link>

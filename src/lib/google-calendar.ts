@@ -1,6 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
-const prisma = new PrismaClient();
 
 export const calendarScope = "https://www.googleapis.com/auth/calendar.events";
 export const calendarCallbackPath = "/api/calendar/connect/callback";
@@ -11,7 +10,10 @@ export function hasCalendarScope(scope?: string | null) {
 }
 
 export function findGoogleAccount(userId: string) {
-  return prisma.account.findFirst({ where: { userId, provider: "google" } });
+  return prisma.account.findFirst({
+    where: { userId, provider: "google" },
+    select: { id: true, providerAccountId: true, scope: true, access_token: true, refresh_token: true, expires_at: true },
+  });
 }
 
 type GoogleTokens = { access_token: string; expires_in?: number; refresh_token?: string; scope?: string };
@@ -58,28 +60,37 @@ export async function calendarAccess(userId: string, refresh = false) {
   return { token: tokens.access_token } as const;
 }
 
-export async function calendarRequest(userId: string, url: string, options: RequestInit) {
-  async function send(token: string) {
-    const headers = new Headers(options.headers);
-    headers.set("Authorization", `Bearer ${token}`);
-    return fetch(url, { ...options, headers, signal: AbortSignal.timeout(15000) });
-  }
+export async function openCalendar(userId: string) {
+  const initial = await calendarAccess(userId);
+  if (!initial.token) return { request: null, code: initial.code } as const;
+  let refreshed: ReturnType<typeof calendarAccess> | undefined;
 
-  let access = await calendarAccess(userId);
-  if (!access.token) return { code: access.code } as const;
-  let response = await send(access.token);
-  if (response.status === 401) {
-    access = await calendarAccess(userId, true);
-    if (!access.token) return { code: access.code } as const;
-    response = await send(access.token);
-    if (response.status === 401) return { code: "CALENDAR_CONNECTION_REQUIRED" } as const;
-  }
-  if (response.status === 403) {
-    const body = await response.clone().json().catch(() => null);
-    if (body?.error?.errors?.some((error: { reason: string }) => error.reason === "insufficientPermissions")
-      || body?.error?.details?.some((detail: { reason: string }) => detail.reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
-      return { code: "CALENDAR_CONNECTION_REQUIRED" } as const;
+  async function request(url: string, options: RequestInit) {
+    function send(token: string) {
+      const headers = new Headers(options.headers);
+      headers.set("Authorization", "Bearer " + token);
+      return fetch(url, { ...options, headers, signal: AbortSignal.timeout(15_000) });
     }
+
+    const access = await (refreshed ?? initial);
+    if (!access.token) return { code: access.code } as const;
+    let response = await send(access.token);
+    if (response.status === 401 && access === initial) {
+      const next = await (refreshed ??= calendarAccess(userId, true));
+      if (!next.token) return { code: next.code } as const;
+      response = await send(next.token);
+    }
+    if (response.status === 401) return { code: "CALENDAR_CONNECTION_REQUIRED" } as const;
+    if (response.status === 403) {
+      const body = await response.clone().json().catch(() => null);
+      if (body?.error?.errors?.some((error: { reason: string }) => error.reason === "insufficientPermissions")
+        || body?.error?.details?.some((detail: { reason: string }) => detail.reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
+        return { code: "CALENDAR_CONNECTION_REQUIRED" } as const;
+      }
+    }
+    return { response } as const;
   }
-  return { response } as const;
+  return { request } as const;
 }
+
+export type CalendarConnection = NonNullable<Awaited<ReturnType<typeof openCalendar>>["request"]>;

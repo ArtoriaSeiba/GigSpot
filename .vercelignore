@@ -1,0 +1,6 @@
+.env*
+.local-models/
+.local-exports/
+public/uploads/
+public/onnx/
+*.pem

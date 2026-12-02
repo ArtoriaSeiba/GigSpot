@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Minus, Pause, Play, Plus } from "lucide-react";
 import { ChartText } from "@/components/song-rehearsal-details";
-import { chartPreview, shiftSongKey, type SongRehearsal } from "@/lib/song-rehearsal";
+import { chartForPlaying, playingKey, type SongRehearsal } from "@/lib/song-rehearsal";
 import { workspaceErrorMessage, workspaceRequest } from "@/lib/workspace-requests";
 import { scrollSpeeds, useStageAutoscroll } from "./use-stage-autoscroll";
 
@@ -15,13 +15,6 @@ type ReaderState =
   | { status: "loading" | "missing" }
   | { status: "error"; message: string }
   | { status: "ready"; setlist: Setlist; gigTitle: string };
-
-function playingKey(song: Song) {
-  if (song.key?.trim()) return { label: "Band Key", value: song.key };
-  const soundingKey = song.chordChart?.trim() && shiftSongKey(song.chartKey, song.capo ?? 0);
-  if (soundingKey) return { label: "Playing Key", value: soundingKey };
-  return song.originalKey?.trim() ? { label: "Original Key", value: song.originalKey } : null;
-}
 
 export function StageReader({ gigId, setlistId, fromGig }: {
   gigId: string;
@@ -47,7 +40,7 @@ export function StageReader({ gigId, setlistId, fromGig }: {
     async function load() {
       try {
         const { gig } = await workspaceRequest<GigResponse>(
-          `/api/gigs/${encodeURIComponent(gigId)}`,
+          `/api/gigs/${encodeURIComponent(gigId)}?reader=1&setlistId=${encodeURIComponent(setlistId)}`,
           "Could not load this gig setlist.",
           { signal: controller.signal },
         );
@@ -91,14 +84,9 @@ export function StageReader({ gigId, setlistId, fromGig }: {
   const { songs } = setlist;
   const { song } = songs[index];
   const next = songs[index + 1]?.song;
-  const key = playingKey(song);
+  const { key, capo, preview, writtenKey, chartSoundingKey } = chartForPlaying(song);
   const nextKey = next ? playingKey(next) : null;
   const tempo = song.tempo ?? song.originalTempo;
-  const capo = song.capo ?? 0;
-  const requestedShapeKey = capo > 0 ? shiftSongKey(key?.value, -capo) : key?.value;
-  const preview = song.chordChart ? chartPreview(song.chordChart, song.chartKey, requestedShapeKey) : null;
-  const writtenKey = preview?.status === "ready" ? requestedShapeKey : song.chartKey;
-  const chartSoundingKey = shiftSongKey(song.chartKey, capo);
 
   function showSong(destination: number) {
     if (destination < 0 || destination >= songs.length || destination === index) return;

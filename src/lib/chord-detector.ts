@@ -1,4 +1,5 @@
 import type { InferenceSession } from "onnxruntime-web";
+import { chordModelSha256, onnxRuntimeVersion } from "@/lib/browser-onnx";
 
 const SR = 22050;
 const HOP_LENGTH = 2048;
@@ -112,10 +113,21 @@ function computeNormalizedLogCQT(samples: Float32Array): {
 
 let sessionPromise: Promise<InferenceSession> | undefined;
 
-export async function detectChordsFromFile(file: File): Promise<ChordSegment[]> {
+export async function detectChordsFromFile(file: File, model: File | null): Promise<ChordSegment[]> {
+    let selectedModel: ArrayBuffer | undefined;
+    if (model) {
+        if (!model.size || model.size > 20 * 1024 * 1024) throw new Error("Choose the Jam Jam v4 chord model.");
+        selectedModel = await model.arrayBuffer();
+        const digest = await crypto.subtle.digest("SHA-256", selectedModel);
+        const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        if (sha256 !== chordModelSha256) throw new Error("This model does not match the pinned Jam Jam v4 chord model.");
+    }
+
     const ort = await import("onnxruntime-web/wasm");
-    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+    ort.env.wasm.wasmPaths = new URL("/onnx/" + onnxRuntimeVersion + "/", location.origin).href;
+    ort.env.wasm.numThreads = 1;
     sessionPromise ??= (async () => {
+        if (selectedModel) return ort.InferenceSession.create(new Uint8Array(selectedModel), { executionProviders: ["wasm"] });
         const response = await fetch("/api/songs/chord-model");
         if (!response.ok) throw new Error("Local chord detection needs the verified Jam Jam v4 model in .local-models.");
         return ort.InferenceSession.create(new Uint8Array(await response.arrayBuffer()), { executionProviders: ["wasm"] });

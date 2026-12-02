@@ -13,13 +13,13 @@ export default function RehearsePage() {
 
       <section className="workspace-panel workspace-hero workspace-hero-art flex min-h-64 flex-col items-start justify-center gap-4" aria-labelledby="demo-title">
         <div className="space-y-2 sm:max-w-[55%]">
-          <h2 id="demo-title" className="text-3xl font-bold tracking-tight sm:text-4xl">AR Fretboard Demo</h2>
+          <h2 id="demo-title" className="text-3xl font-bold tracking-tight sm:text-4xl">AR Practice</h2>
           <p className="max-w-md text-sm leading-relaxed text-zinc-200">
-            Try the Am, F, C, G progression. The demo uses your camera and an ArUco marker. You can print the marker from the demo screen.
+            Practice guitar shapes, build a chord drill, or follow a song from your repertoire.
           </p>
         </div>
         <Link href="/dashboard/rehearse/demo" className="workspace-primary">
-          <PlayCircle aria-hidden="true" className="size-4" /> Open AR Demo
+          <PlayCircle aria-hidden="true" className="size-4" /> Open AR Practice
         </Link>
       </section>
 

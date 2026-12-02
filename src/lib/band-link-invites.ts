@@ -18,6 +18,7 @@ export type BandLinkPreview = {
   status: InviteStatus | "invalid" | "already-member";
   signedIn: boolean;
   bandName?: string;
+  googleEnabled?: boolean;
 };
 
 export function getInviteStatus(invite: { acceptedAt: Date | null; revokedAt: Date | null; expiresAt: Date }, now = new Date()): InviteStatus {

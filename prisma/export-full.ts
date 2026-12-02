@@ -1,31 +1,30 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../src/lib/prisma';
 import fs from 'fs';
 import path from 'path';
 
-const prisma = new PrismaClient();
-
 async function main() {
-  console.log('Exporting all data from local database...');
+  console.log('Exporting catalog structure without account or financial data...');
 
   const data = {
-    users: await prisma.user.findMany(),
-    accounts: await prisma.account.findMany(),
-    bands: await prisma.band.findMany(),
-    bandMembers: await prisma.bandMember.findMany(),
-    gigs: await prisma.gig.findMany(),
+    users: [],
+    accounts: [],
+    bands: await prisma.band.findMany({ select: { id: true, name: true } }),
+    bandMembers: [],
+    gigs: await prisma.gig.findMany({ select: { id: true, title: true, date: true, venue: true, bandId: true } }),
     setlists: await prisma.setlist.findMany(),
     songs: await prisma.song.findMany(),
     setlistSongs: await prisma.setlistSong.findMany(),
-    gear: await prisma.gear.findMany(),
-    bandInvites: await prisma.bandInvite.findMany(),
-    financeTransactions: await prisma.financeTransaction.findMany(),
-    tasks: await prisma.task.findMany(),
+    gear: [],
+    bandInvites: [],
+    financeTransactions: [],
+    tasks: [],
   };
 
-  const seedFile = path.join(__dirname, 'seed-data-full.json');
-  fs.writeFileSync(seedFile, JSON.stringify(data, null, 2));
+  const output = path.resolve(__dirname, '../.local-exports');
+  fs.mkdirSync(output, { recursive: true });
+  fs.writeFileSync(path.join(output, 'catalog.json'), JSON.stringify(data, null, 2), { mode: 0o600 });
 
-  console.log('Export complete! Wrote to seed-data-full.json');
+  console.log('Exported to .local-exports/catalog.json');
 }
 
 main()

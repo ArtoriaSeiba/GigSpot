@@ -46,27 +46,23 @@ export function GlobalAlerts() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
-  const fetchAlerts = async () => {
-    try {
-      const [invRes, notifRes] = await Promise.all([
-        fetch("/api/invites"),
-        fetch("/api/notifications")
-      ]);
-      if (invRes.ok) {
-        const data = await invRes.json();
-        setInvites(Array.isArray(data) ? data : []);
-      }
-      if (notifRes.ok) {
-        const data = await notifRes.json();
-        setNotifications(Array.isArray(data) ? data : []);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   useEffect(() => {
-    fetchAlerts();
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    Promise.all([fetch("/api/invites", options), fetch("/api/notifications", options)])
+      .then(async ([invRes, notifRes]) => {
+        const [invites, notifications] = await Promise.all([
+          invRes.ok ? invRes.json() : [],
+          notifRes.ok ? notifRes.json() : [],
+        ]);
+        if (!controller.signal.aborted) {
+          setInvites(Array.isArray(invites) ? invites : []);
+          setNotifications(Array.isArray(notifications) ? notifications : []);
+        }
+      }).catch((error) => {
+        if (!controller.signal.aborted) console.error(error);
+      });
+    return () => controller.abort();
   }, []);
 
   const markNotificationRead = async (notifId: string) => {

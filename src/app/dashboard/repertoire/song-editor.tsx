@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Disc3, Search } from "lucide-react";
 import { ChartPreview } from "@/components/song-rehearsal-details";
-import { CHART_LIMIT, NOTES_LIMIT, formatRecordingDuration, shiftSongKey, type AudioDraft, type RecordingMatch, type SongRehearsal } from "@/lib/song-rehearsal";
+import { CHART_LIMIT, MAX_BPM, MIN_BPM, NOTES_LIMIT, formatRecordingDuration, shiftSongKey, type AudioDraft, type RecordingMatch, type SongRehearsal } from "@/lib/song-rehearsal";
 import { workspaceErrorMessage, workspaceRequest } from "@/lib/workspace-requests";
 import { AudioAnalysis } from "./audio-analysis";
 import { ChartLinkImport } from "./chart-link-import";
@@ -11,7 +11,7 @@ import type { ImportedChordChart } from "@/lib/jam-jam-chart";
 
 export type RepertoireSong = SongRehearsal & { id: string; artist: string | null };
 
-type RecordingServices = { keyTempo: boolean; freqBlog?: boolean; getSongBpm?: boolean; jamJam?: boolean; audio: boolean };
+type RecordingServices = { keyTempo: boolean; freqBlog?: boolean; getSongBpm?: boolean; jamJam?: boolean; browserOnnx?: boolean; audio: boolean };
 
 const fields = ["title", "artist", "originalKey", "originalTempo", "key", "tempo", "chartKey", "chordChart", "rehearsalNotes", "tuning", "capo", "recordingAlbum", "recordingYear", "recordingDuration"] as const;
 type Field = typeof fields[number];
@@ -24,8 +24,9 @@ function initialDraft(song: RepertoireSong | null): SongDraft {
   return draft;
 }
 
-export function SongEditor({ song, busy, error, onSave, onCancel }: {
+export function SongEditor({ song, focusChart = false, busy, error, onSave, onCancel }: {
   song: RepertoireSong | null;
+  focusChart?: boolean;
   busy: boolean;
   error: string;
   onSave: (draft: SongDraft) => void;
@@ -43,6 +44,18 @@ export function SongEditor({ song, busy, error, onSave, onCancel }: {
   const [useRecordingKeyForChart, setUseRecordingKeyForChart] = useState(!song?.chordChart);
   const [audioApplied, setAudioApplied] = useState("");
   const detailsRequest = useRef<AbortController>(null);
+  const chartSection = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!focusChart) return;
+    const frame = requestAnimationFrame(() => {
+      const heading = chartSection.current;
+      const details = heading?.closest("details");
+      if (details) details.open = true;
+      heading?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusChart]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -224,10 +237,12 @@ export function SongEditor({ song, busy, error, onSave, onCancel }: {
   }
 
   function numberField(label: string, name: Field, min: number, max: number, placeholder?: string) {
+    const saved = name === "tempo" || name === "originalTempo" ? song?.[name] : null;
+    const unchanged = typeof saved === "number" && draft[name] === String(saved);
     return (
       <label className="grid min-w-0 gap-1.5 text-sm font-medium">
         {label}
-        <input name={name} type="number" inputMode="numeric" min={min} max={max} step="1" placeholder={placeholder} value={draft[name]} onChange={(event) => update(name, event.target.value)} className="workspace-input" />
+        <input name={name} type="number" inputMode="numeric" min={unchanged ? Math.min(saved, min) : min} max={unchanged ? Math.max(saved, max) : max} step="1" placeholder={placeholder} value={draft[name]} onChange={(event) => update(name, event.target.value)} className="workspace-input" />
       </label>
     );
   }
@@ -331,12 +346,12 @@ export function SongEditor({ song, busy, error, onSave, onCancel }: {
           {audioApplied && <p role="status" className="text-sm text-violet-200">{audioApplied}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             {textField("Original Key", "originalKey", 50, "e.g. F#m")}
-            {numberField("Original Tempo (BPM)", "originalTempo", 1, 500)}
+            {numberField("Original Tempo (BPM)", "originalTempo", MIN_BPM, MAX_BPM)}
           </div>
           <p className="text-sm text-zinc-400">Leave band key and tempo blank to use the original values. Changing the key shifts the chord preview. Tempo is independent.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {textField("Band Key", "key", 50, draft.originalKey || soundingKey || "e.g. Gm")}
-            {numberField("Band Tempo (BPM)", "tempo", 1, 500, draft.originalTempo)}
+            {numberField("Band Tempo (BPM)", "tempo", MIN_BPM, MAX_BPM, draft.originalTempo)}
             {textField("Tuning", "tuning", 100, "e.g. Drop D")}
           </div>
           <label className="grid gap-1.5 text-sm font-medium">
@@ -346,8 +361,8 @@ export function SongEditor({ song, busy, error, onSave, onCancel }: {
           </div>
 
         <section className="mt-4 space-y-3 border-t border-white/10 pt-4">
-          <h3 className="font-semibold">Chord Chart</h3>
-          <ChartLinkImport originalKey={draft.originalKey} hasChart={Boolean(draft.chordChart.trim())} onApply={applyLinkedChart} />
+          <h3 ref={chartSection} className="font-semibold">Chord Chart</h3>
+          <ChartLinkImport originalKey={draft.originalKey} hasChart={Boolean(draft.chordChart.trim())} browserOnnx={Boolean(services?.browserOnnx)} onApply={applyLinkedChart} />
           <p className="text-sm text-zinc-400">Import from a link or paste a chart. Use square brackets for chords in lyrics, or write chords on their own line.</p>
           {chartStatus && <p role="status" className="text-sm text-violet-200">{chartStatus}</p>}
           <div className="grid max-w-lg grid-cols-2 gap-3">

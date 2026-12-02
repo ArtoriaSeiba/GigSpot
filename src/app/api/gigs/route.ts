@@ -1,173 +1,144 @@
-import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getServerSession } from "next-auth";
+import { after, NextResponse } from "next/server";
+import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
-
 import { getBandContext } from "@/lib/band-context";
+import { lockBandGig } from "@/lib/band-gig";
+import { gigDateKey, parseGigLoadIn } from "@/lib/gig-calendar";
+import { readGigPayment } from "@/lib/gig-payment-description";
+import { forEachCalendarBatch, removeGoogleGigEvent } from "@/lib/google-gig-sync";
 import { notifyBandMembers } from "@/lib/notifications";
-import { calendarRequest } from "@/lib/google-calendar";
+import { prisma } from "@/lib/prisma";
+
+const gigFields = z.object({
+  title: z.string().trim().min(1).max(191),
+  date: z.string().refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(+new Date(value))
+    && new Date(value).toISOString().slice(0, 10) === value),
+  venue: z.string().trim().min(1).max(191),
+  loadInTime: z.string().nullish(),
+  notes: z.string().max(16_000).nullish(),
+  income: z.union([z.string().max(32), z.number()]).nullish(),
+  gigId: z.string().min(1).max(191).optional(),
+});
 
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const member = await getBandContext(session.user.id);
+  if (!member) return NextResponse.json([]);
+  const bandId = member.bandId;
 
-  const bandMember = await getBandContext(session.user.id);
-  if (!bandMember) return NextResponse.json([]);
+  const [gigs, payments] = await Promise.all([
+    prisma.gig.findMany({
+      where: { bandId },
+      orderBy: { date: "asc" },
+      include: {
+        setlists: {
+          orderBy: { id: "asc" },
+          select: {
+            id: true, name: true,
+            songs: {
+              where: { song: { bandId } },
+              orderBy: { order: "asc" },
+              select: { id: true, song: { select: { title: true, key: true, tempo: true } } },
+            },
+          },
+        },
+      },
+    }),
+    prisma.financeTransaction.findMany({
+      where: { bandId, OR: [{ gigPaymentId: { not: null } }, { description: { startsWith: "[GIG_PAYMENT:" } }] },
+      select: { gigPaymentId: true, description: true },
+    }),
+  ]);
 
-  const gigs = await prisma.gig.findMany({
-    where: { bandId: bandMember.bandId },
-    orderBy: { date: "asc" },
-    include: {
-      setlists: {
-        include: {
-          songs: {
-            orderBy: { order: "asc" },
-            include: {
-              song: { select: { title: true, key: true, tempo: true } }
-            }
-          }
-        }
-      }
-    }
-  });
-
-  const transactions = await prisma.financeTransaction.findMany({
-    where: {
-      bandId: bandMember.bandId,
-      description: { startsWith: "[GIG_PAYMENT:" }
-    }
-  });
-
-  const gigsWithPayment = gigs.map(gig => ({
-    ...gig,
-    isPaid: transactions.some(t => t.description.includes(`[GIG_PAYMENT:${gig.id}]`))
-  }));
-
-  return NextResponse.json(gigsWithPayment);
+  const paid = new Set(payments.map((p) => p.gigPaymentId ?? readGigPayment(p.description)?.gigId));
+  return NextResponse.json(gigs.map((gig) => ({ ...gig, isPaid: paid.has(gig.id) })));
 }
 
-export async function POST(req: Request) {
+async function saveGig(req: Request, edit: boolean) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const member = await getBandContext(userId, true);
+  if (!member) return NextResponse.json({ error: "Only band admins can save gigs." }, { status: 403 });
 
-  const bandMember = await getBandContext(session.user.id, true);
-  
-  if (!bandMember) {
-    return NextResponse.json({ error: "Forbidden: Only admins can schedule gigs" }, { status: 403 });
+  const parsed = gigFields.safeParse(await req.json().catch(() => null));
+  if (!parsed.success || (edit && !parsed.data.gigId)) {
+    return NextResponse.json({ error: "Check the gig title, date and venue." }, { status: 400 });
   }
-  
-  const band = bandMember.band;
-  
-  try {
-    const body = await req.json();
-    const { title, date, loadInTime, venue, notes, income } = body;
+  const { gigId, title, date, venue, notes } = parsed.data;
+  const loadInTime = parsed.data.loadInTime ? parseGigLoadIn(parsed.data.loadInTime) : null;
+  const income = parsed.data.income === "" || parsed.data.income == null ? null : Number(parsed.data.income);
+  if ((loadInTime && !Number.isFinite(+loadInTime)) || (income !== null && (!Number.isFinite(income) || income < 0 || income > 100_000_000))) {
+    return NextResponse.json({ error: "Enter a valid load-in time and expected income." }, { status: 400 });
+  }
 
-    if (!title || !date || !venue) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+  const bandId = member.bandId;
+  const data = { title, date: new Date(date), venue, notes, loadInTime, income };
+  try {
+    if (edit) {
+      const gig = await prisma.gig.update({ where: { id: gigId, bandId }, data });
+      return NextResponse.json(gig);
     }
 
-    const newGig = await prisma.gig.create({
-      data: {
-        title: title,
-        date: new Date(date),
-        loadInTime: loadInTime ? new Date(loadInTime) : null,
-        venue: venue,
-        notes,
-        income: income ? parseFloat(income) : null,
-        bandId: band.id
-      }
-    });
-
+    const gig = await prisma.gig.create({ data: { ...data, bandId } });
     await notifyBandMembers({
-      bandId: band.id,
-      excludeUserId: session.user.id,
-      title: `New Gig: ${newGig.title}`,
-      message: `${newGig.venue} on ${new Date(newGig.date).toLocaleDateString()}.`
+      bandId, excludeUserId: userId, title: "New Gig: " + gig.title,
+      message: gig.venue + " on " + gigDateKey(gig.date) + ".",
     });
-
-    return NextResponse.json(newGig, { status: 201 });
-  } catch (error: any) {
-    console.error("Gig creation error", error);
-    return NextResponse.json({ error: "Failed to create gig: " + (error.message || error) }, { status: 500 });
+    return NextResponse.json(gig, { status: 201 });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return NextResponse.json({ error: "Gig not found" }, { status: 404 });
+    }
+    console.error("Gig save failed", error);
+    return NextResponse.json({ error: "Could not save the gig." }, { status: 500 });
   }
+}
+
+export function POST(req: Request) {
+  return saveGig(req, false);
+}
+
+export function PUT(req: Request) {
+  return saveGig(req, true);
 }
 
 export async function DELETE(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const member = await getBandContext(session.user.id, true);
+  if (!member) return NextResponse.json({ error: "Only band admins can delete gigs." }, { status: 403 });
 
-  const bandMember = await getBandContext(session.user.id, true);
-  if (!bandMember) {
-    return NextResponse.json({ error: "Forbidden: Only admins can delete gigs" }, { status: 403 });
-  }
+  const body = await req.json().catch(() => null);
+  const gigId = body?.gigId;
+  if (typeof gigId !== "string" || !gigId) return NextResponse.json({ error: "Gig ID is required" }, { status: 400 });
 
   try {
-    const { gigId } = await req.json();
-    if (!gigId) return NextResponse.json({ error: "Gig ID is required" }, { status: 400 });
-
-    // Fetch all Google Calendar sync records for this gig
-    const gigSyncs = await prisma.gigSync.findMany({
-      where: { gigId },
+    const bandId = member.bandId;
+    const syncs = await prisma.$transaction(async (tx) => {
+      if (!await lockBandGig(tx, gigId, bandId)) return null;
+      const { gigSyncs } = await tx.gig.findUniqueOrThrow({
+        where: { id: gigId, bandId },
+        select: { gigSyncs: { select: { userId: true, googleEventId: true } } },
+      });
+      await tx.gig.delete({ where: { id: gigId, bandId } });
+      return gigSyncs;
     });
+    if (!syncs) return NextResponse.json({ error: "Gig not found" }, { status: 404 });
 
-    // Attempt to delete the event from Google Calendar for each synced user
-    for (const sync of gigSyncs) {
+    after(() => forEachCalendarBatch(syncs, async (sync) => {
       try {
-        await calendarRequest(sync.userId, `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(sync.googleEventId)}`, { method: "DELETE" });
-      } catch (e) {
-        console.error("Failed to delete event from Google Calendar", e);
+        await removeGoogleGigEvent(sync.userId, sync.googleEventId);
+      } catch (error) {
+        console.error("Could not remove a deleted gig from Google Calendar", error);
       }
-    }
-
-    await prisma.gig.delete({
-      where: { id: gigId }
-    });
-
+    }));
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("Failed to delete gig:", error);
-    return NextResponse.json({ error: "Failed to delete gig: " + (error.message || error) }, { status: 500 });
-  }
-}
-
-export async function PUT(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const bandMember = await getBandContext(session.user.id, true);
-  if (!bandMember) {
-    return NextResponse.json({ error: "Forbidden: Only admins can edit gigs" }, { status: 403 });
-  }
-
-  try {
-    const { gigId, title, date, loadInTime, venue, notes, income } = await req.json();
-
-    if (!gigId || !title || !date || !venue) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-
-    const existingGig = await prisma.gig.findUnique({ where: { id: gigId } });
-    if (!existingGig || existingGig.bandId !== bandMember.bandId) {
-      return NextResponse.json({ error: "Gig not found" }, { status: 404 });
-    }
-
-    const updatedGig = await prisma.gig.update({
-      where: { id: gigId },
-      data: {
-        title: title,
-        date: new Date(date),
-        loadInTime: loadInTime ? new Date(loadInTime) : null,
-        venue: venue,
-        notes,
-        income: income ? parseFloat(income) : null,
-      }
-    });
-
-    return NextResponse.json(updatedGig);
-  } catch (error: any) {
-    console.error("Failed to edit gig:", error);
-    return NextResponse.json({ error: "Failed to edit gig: " + (error.message || error) }, { status: 500 });
+  } catch (error) {
+    console.error("Gig deletion failed", error);
+    return NextResponse.json({ error: "Could not delete the gig." }, { status: 500 });
   }
 }

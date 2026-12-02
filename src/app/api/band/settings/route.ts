@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getBandContext } from "@/lib/band-context";
 
-const prisma = new PrismaClient();
 
 export async function PUT(req: Request) {
   const session = await getServerSession(authOptions);

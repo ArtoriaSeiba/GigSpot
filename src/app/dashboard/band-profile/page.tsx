@@ -4,7 +4,10 @@ import { useState, useEffect, useRef } from "react";
 import { Loader2, Image as ImageIcon, Save, Trash2, AlertTriangle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { resizeUpload } from "@/lib/resize-upload";
+import { workspaceRequest } from "@/lib/workspace-requests";
 
 export default function BandProfilePage() {
   const router = useRouter();
@@ -15,6 +18,7 @@ export default function BandProfilePage() {
   const [confirmBandName, setConfirmBandName] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [role, setRole] = useState("MUSICIAN");
+  const [savedBand, setSavedBand] = useState({ id: "", name: "", requiresPassword: true });
 
   const [formData, setFormData] = useState({
     name: "",
@@ -37,35 +41,38 @@ export default function BandProfilePage() {
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetchProfile();
+    const controller = new AbortController();
+    fetch("/api/band/profile", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { band, role, requiresPassword } = await response.json();
+        if (controller.signal.aborted) return;
+        setRole(role);
+        setSavedBand({ id: band.id, name: band.name, requiresPassword });
+        setFormData({
+          name: band.name ?? "",
+          description: band.description ?? "",
+          location: band.location ?? "",
+          genres: band.genres ?? "",
+          instagram: band.instagram ?? "",
+          spotify: band.spotify ?? "",
+          youtube: band.youtube ?? "",
+          website: band.website ?? "",
+        });
+        setLogoPreview(band.logoUrl);
+        setCoverPreview(band.coverUrl);
+      })
+      .catch((error) => { if (!controller.signal.aborted) console.error(error); })
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, []);
 
-  const fetchProfile = async () => {
-    try {
-      const res = await fetch("/api/band/profile");
-      if (res.ok) {
-        const data = await res.json();
-        setRole(data.role);
-        const band = data.band;
-        setFormData({
-          name: band.name || "",
-          description: band.description || "",
-          location: band.location || "",
-          genres: band.genres || "",
-          instagram: band.instagram || "",
-          spotify: band.spotify || "",
-          youtube: band.youtube || "",
-          website: band.website || ""
-        });
-        setLogoPreview(band.logoUrl || null);
-        setCoverPreview(band.coverUrl || null);
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  useEffect(() => () => {
+    if (logoPreview?.startsWith("blob:")) URL.revokeObjectURL(logoPreview);
+  }, [logoPreview]);
+  useEffect(() => () => {
+    if (coverPreview?.startsWith("blob:")) URL.revokeObjectURL(coverPreview);
+  }, [coverPreview]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'logo' | 'cover') => {
     const file = e.target.files?.[0];
@@ -95,80 +102,55 @@ export default function BandProfilePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (role !== "ADMIN") return;
-    
+    if (role !== "ADMIN" || isSaving) return;
     setIsSaving(true);
-    
+    const toastId = toast.loading("Saving profile...");
     try {
       const submitData = new FormData();
-      Object.entries(formData).forEach(([key, value]) => {
-        submitData.append(key, value);
-      });
-      
-      const logoFile = logoInputRef.current?.files?.[0];
-      if (logoFile) submitData.append("logoFile", logoFile);
-      
-      const coverFile = coverInputRef.current?.files?.[0];
-      if (coverFile) submitData.append("coverFile", coverFile);
-      
+      Object.entries(formData).forEach(([key, value]) => submitData.append(key, value));
+      const logo = logoInputRef.current?.files?.[0];
+      const cover = coverInputRef.current?.files?.[0];
+      if (logo) submitData.append("logoFile", await resizeUpload(logo, 512));
+      if (cover) submitData.append("coverFile", await resizeUpload(cover, 1600));
       if (removeLogo) submitData.append("removeLogo", "true");
       if (removeCover) submitData.append("removeCover", "true");
-      
-      const toastId = toast.loading("Saving profile...");
-      const res = await fetch("/api/band/profile", {
-        method: "POST",
-        body: submitData
-      });
-      
-      if (res.ok) {
-        toast.success("Band profile updated!", { id: toastId });
-      } else {
-        const data = await res.json();
-        toast.error(data.error || "Failed to save", { id: toastId });
-      }
+
+      const band = await workspaceRequest<{ name: string; logoUrl: string | null; coverUrl: string | null }>(
+        "/api/band/profile", "Could not save the band profile.", { method: "POST", body: submitData },
+      );
+      setSavedBand((current) => ({ ...current, name: band.name }));
+      setLogoPreview(band.logoUrl);
+      setCoverPreview(band.coverUrl);
+      setRemoveLogo(false);
+      setRemoveCover(false);
+      if (logoInputRef.current) logoInputRef.current.value = "";
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      toast.success("Band profile updated.", { id: toastId });
     } catch (error) {
-      toast.error("Network error occurred");
+      toast.error(error instanceof Error && !(error instanceof TypeError) ? error.message : "Could not save the band profile.", { id: toastId });
     } finally {
       setIsSaving(false);
-      window.scrollTo(0, 0);
     }
   };
 
   const handleDisbandBand = async () => {
-    if (confirmBandName !== formData.name) {
-      toast.error("Band name doesn't match");
-      return;
-    }
-    if (!confirmPassword) {
-      toast.error("Password is required");
-      return;
-    }
-
+    if (isDisbanding || confirmBandName !== savedBand.name || (savedBand.requiresPassword && !confirmPassword)) return;
     setIsDisbanding(true);
     const toastId = toast.loading("Disbanding band...");
     try {
-      const res = await fetch("/api/band/profile", {
+      await workspaceRequest("/api/band/profile", "Could not disband the band.", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: confirmPassword })
+        body: JSON.stringify({ bandId: savedBand.id, confirmation: confirmBandName, password: confirmPassword }),
       });
-      if (res.ok) {
-        toast.success("Band disbanded successfully", { id: toastId });
-        // Force full page reload to clear context and hit dashboard
-        window.location.href = "/dashboard";
-      } else {
-        const data = await res.json();
-        toast.error(data.error || "Failed to disband band", { id: toastId });
-      }
-    } catch (e) {
-      toast.error("Network error occurred", { id: toastId });
+      toast.success("Band disbanded.", { id: toastId });
+      setIsDisbandModalOpen(false);
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error && !(error instanceof TypeError) ? error.message : "Could not disband the band.", { id: toastId });
     } finally {
       setIsDisbanding(false);
-      if (!isDisbanding) {
-        setIsDisbandModalOpen(false);
-        setConfirmPassword("");
-        setConfirmBandName("");
-      }
     }
   };
 
@@ -246,7 +228,7 @@ export default function BandProfilePage() {
         <div className="glass-card rounded-[2rem] border border-zinc-800 overflow-visible relative group mb-8">
           <div className="h-64 md:h-80 w-full bg-zinc-900 relative rounded-[2rem] overflow-hidden">
             {coverPreview ? (
-              <img src={coverPreview} alt="Cover" className="w-full h-full object-cover" />
+              <Image src={coverPreview} alt="Band cover" fill unoptimized className="object-cover" />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600">
                 <ImageIcon className="w-12 h-12 mb-2 opacity-50" />
@@ -263,7 +245,7 @@ export default function BandProfilePage() {
                     <Trash2 className="w-5 h-5" />
                   </button>
                 )}
-                <input type="file" ref={coverInputRef} onChange={(e) => handleFileChange(e, 'cover')} accept="image/*" className="hidden" />
+                <input type="file" ref={coverInputRef} disabled={isSaving} onChange={(e) => handleFileChange(e, 'cover')} accept="image/*" className="hidden" />
               </div>
             )}
           </div>
@@ -273,7 +255,7 @@ export default function BandProfilePage() {
             <div className="relative group/logo">
               <div className="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-zinc-950 border-4 border-zinc-900 overflow-hidden relative shadow-2xl">
                 {logoPreview ? (
-                  <img src={logoPreview} alt="Logo" className="w-full h-full object-cover" />
+                  <Image src={logoPreview} alt="Band logo" fill unoptimized className="object-cover" />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 bg-zinc-900">
                     <ImageIcon className="w-8 h-8 opacity-50" />
@@ -289,7 +271,7 @@ export default function BandProfilePage() {
                         Remove
                       </button>
                     )}
-                    <input type="file" ref={logoInputRef} onChange={(e) => handleFileChange(e, 'logo')} accept="image/*" className="hidden" />
+                    <input type="file" ref={logoInputRef} disabled={isSaving} onChange={(e) => handleFileChange(e, 'logo')} accept="image/*" className="hidden" />
                   </div>
                 )}
               </div>
@@ -431,26 +413,26 @@ export default function BandProfilePage() {
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-2 text-center">Are You Absolutely Sure?</h3>
                 <p className="text-zinc-400 text-center mb-6 text-sm">
-                  This action cannot be undone. This will permanently delete the <strong>{formData.name}</strong> band and remove all associated data.
+                  This action cannot be undone. This will permanently delete the <strong>{savedBand.name}</strong> band and remove all associated data.
                 </p>
                 
                 <div className="space-y-4 mb-8">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-zinc-500 ml-1">Type The Band Name To Confirm</label>
                     <input 
-                      type="text" required placeholder={formData.name}
+                      type="text" required placeholder={savedBand.name}
                       value={confirmBandName} onChange={e => setConfirmBandName(e.target.value)}
                       className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none" 
                     />
                   </div>
-                  <div className="space-y-1.5">
+                  {savedBand.requiresPassword && <div className="space-y-1.5">
                     <label className="text-xs font-bold text-zinc-500 ml-1">Your Password</label>
                     <input 
                       type="password" required placeholder="Enter password to confirm"
                       value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
                       className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none" 
                     />
-                  </div>
+                  </div>}
                 </div>
 
                 <div className="flex gap-4">
@@ -467,7 +449,7 @@ export default function BandProfilePage() {
                   </button>
                   <button 
                     onClick={handleDisbandBand}
-                    disabled={isDisbanding || confirmBandName !== formData.name || !confirmPassword}
+                    disabled={isDisbanding || confirmBandName !== savedBand.name || (savedBand.requiresPassword && !confirmPassword)}
                     className="flex-1 py-3 px-4 bg-red-600 hover:bg-red-500 text-white rounded-xl font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isDisbanding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}

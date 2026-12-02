@@ -1,112 +1,81 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Camera, CameraOff, ChevronDown, Play, Pause, Printer, RefreshCw, SkipBack, SkipForward } from "lucide-react";
-import type { HandLandmarker as HandLandmarkerType } from "@mediapipe/tasks-vision";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from "react";
+import Link from "next/link";
+import { usePracticeClick } from "@/components/use-practice-click";
+import { chordVariations } from "@/lib/practice-chords";
+import { workspaceRequest } from "@/lib/workspace-requests";
+import { PracticeChart } from "./practice-chart";
+import { BarTimingEditor } from "./bar-timing-editor";
+import { SongTimingDialog } from "./song-timing-editor";
+import { chordAtPracticeBeat, compileChordHolds, mergeableChords, practiceMeters, type BarTiming, type ClickSection } from "@/lib/practice-bar-timing";
+import { readSongTiming, songTimingSections } from "@/lib/song-timing";
+import { PracticeLibrary, PracticeLibraryOverview, PracticeSongPicker, ShapeDiagram } from "./practice-library";
+import { Camera, CameraOff, NotebookPen, Settings, Maximize, Minimize, Pause, Play, Printer, RefreshCw, RotateCcw, SkipBack, SkipForward, Trash2 } from "lucide-react";
+import type { HandLandmarker as HandLandmarkerType, HandLandmarkerResult } from "@mediapipe/tasks-vision";
 import { arucoToSVGString } from "aruco-marker";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
 import { SongRehearsalDetails } from "@/components/song-rehearsal-details";
 import { RehearsalTuner } from "@/components/rehearsal-tuner";
-import type { SongRehearsal } from "@/lib/song-rehearsal";
+import { chartForPlaying, chordSequence, MAX_BPM, MIN_BPM, rehearsalNeighbor, type SongRehearsal } from "@/lib/song-rehearsal";
+import { basicFretboard, calibratedFretboard, calibrationFret, calibrationStorageKey, fretCenter, fretPosition, quadMapping, readGuitarCalibrations, videoPoint, type GuitarCalibration, type Point } from "@/lib/fretboard-calibration";
+import { makeMarkerFilter, markerCrop } from "@/lib/aruco-stability";
+import { chooseFrettingHand, clearlyMovedFromFret, fingerPad, fingertips, fretContactArea, fretFeedbackState, frettingHandCrop, matchFretTargets, partiallyHiddenFret, retainedFretPosition, updateFretFeedback, type FretTarget } from "@/lib/fretboard-fingers";
+import { handLandmarkerOptions, visionWasmPath } from "./rehearsal-vision";
 
 export type RehearsalSong = SongRehearsal & {
   id: string;
   artist: string | null;
-  arSpatialData?: string | null;
 };
 
-type Point = { x: number; y: number };
+function clickSection(timing: BarTiming): ClickSection {
+  return { beatsPerBar: practiceMeters[timing.meter], length: timing.length, beatTicks: timing.meter.endsWith("/8") ? 2 : 4 };
+}
+
 type Detector = { detect(image: ImageData): { id: number; corners: Point[] }[] };
 type DetectorModule = { AR?: { Detector?: new (options?: { dictionaryName: string }) => Detector } };
+type HandSample = Pick<HandLandmarkerResult, "landmarks" | "handednesses">;
+type TrackedHand = { time: number; epoch: number; hand: Point[]; boardHand: (Point | null)[] };
+type HandWorker = {
+  worker: Worker;
+  busy: boolean;
+  receive?: (sample: HandSample) => void;
+  fallback: () => void;
+  deadline?: number;
+};
 type CameraStatus = "off" | "starting" | "ready" | "error";
+type PlaybackMode = "song" | "section" | "click" | "queue";
 type Facing = "user" | "environment";
 
 // Chord definitions for guitar:
 // strings: [lowE (0), A (1), D (2), G (3), B (4), highE (5)]
 // frets: -1 / "X" for mute, 0 for open, 1..4 for fret number
 // fingers: null for open/mute, 1=Index, 2=Middle, 3=Ring, 4=Pinky
-interface ChordInfo {
-  name: string;
-  frets: (number | "X")[];
-  fingers: (number | null)[];
-  barre?: number;
-  description: string;
-}
+type PracticeShape = { symbol: string; variation: string };
 
-const CHORDS: Record<string, ChordInfo> = {
-  Am: {
-    name: "A Minor",
-    frets: ["X", 0, 2, 2, 1, 0],
-    fingers: [null, null, 2, 3, 1, null],
-    description: "Middle on D-2, Ring on G-2, Index on B-1"
-  },
-  C: {
-    name: "C Major",
-    frets: ["X", 3, 2, 0, 1, 0],
-    fingers: [null, 3, 2, null, 1, null],
-    description: "Ring on A-3, Middle on D-2, Index on B-1"
-  },
-  G: {
-    name: "G Major",
-    frets: [3, 2, 0, 0, 0, 3],
-    fingers: [2, 1, null, null, null, 3],
-    description: "Middle on low E-3, Index on A-2, Ring on high E-3"
-  },
-  Em: {
-    name: "E Minor",
-    frets: [0, 2, 2, 0, 0, 0],
-    fingers: [null, 2, 3, null, null, null],
-    description: "Middle on A-2, Ring on D-2"
-  },
-  D: {
-    name: "D Major",
-    frets: ["X", "X", 0, 2, 3, 2],
-    fingers: [null, null, null, 1, 3, 2],
-    description: "Index on G-2, Ring on B-3, Middle on high E-2"
-  },
-  F: {
-    name: "F Major",
-    frets: [1, 3, 3, 2, 1, 1],
-    fingers: [1, 3, 4, 2, 1, 1],
-    barre: 1,
-    description: "Index barres fret 1, Ring on A-3, Pinky on D-3, Middle on G-2"
-  }
-};
-
-const DEFAULT_PROGRESSION = ["Am", "F", "C", "G"];
-
-// Fingertip landmark indices: 4=Thumb, 8=Index(1), 12=Middle(2), 16=Ring(3), 20=Pinky(4)
-const FINGERTIPS = [4, 8, 12, 16, 20];
-const FINGER_COLORS = [
-  "#f59e0b", // Thumb - Amber
-  "#06b6d4", // Index - Cyan (F1)
-  "#6366f1", // Middle - Indigo (F2)
-  "#a855f7", // Ring - Purple (F3)
-  "#10b981"  // Pinky - Emerald (F4)
+const markerScanWidth = 800;
+const fullMarkerScanInterval = 200;
+const handGracePeriod = 280;
+const markerGracePeriod = 190;
+const fingerColors = [
+  { number: 1, label: "Index", color: "#06b6d4" },
+  { number: 2, label: "Middle", color: "#6366f1" },
+  { number: 3, label: "Ring", color: "#a855f7" },
+  { number: 4, label: "Pinky", color: "#ec4899" },
 ];
+const matchColor = "#10b981";
 
 const TARGET_MARKER_ID = 0;
+const calibrationSteps = [
+  "Low E at the nut", "High E at the nut",
+  "High E at the third fret wire", "Low E at the third fret wire",
+  "High E at the fifth fret wire", "Low E at the fifth fret wire",
+];
 
 const markerSVG: string = arucoToSVGString(TARGET_MARKER_ID);
-const MIN_BPM = 20;
-const MAX_BPM = 400;
-
-function songProgression(song?: RehearsalSong): string[] | undefined {
-  if (!song?.arSpatialData) return;
-  try {
-    const data: { progression?: unknown } | null = JSON.parse(song.arSpatialData);
-    const progression = data?.progression;
-    if (Array.isArray(progression) && progression.length && progression.every((chord) => typeof chord === "string" && Object.hasOwn(CHORDS, chord))) {
-      return progression;
-    }
-  } catch {
-    // Older or incomplete AR data can still use the demo progression.
-  }
-}
-
 function songTempo(song?: RehearsalSong) {
-  const tempo = song?.tempo;
-  return typeof tempo === "number" && tempo >= MIN_BPM && tempo <= MAX_BPM ? tempo : 100;
+  const tempo = song?.tempo ?? song?.originalTempo;
+  return typeof tempo === "number" && tempo > 0 ? Math.max(MIN_BPM, Math.min(tempo, MAX_BPM)) : 100;
 }
 
 function cameraErrorMessage(error: unknown) {
@@ -121,12 +90,72 @@ export function RehearsalCamera({ songs, setlist }: {
   songs: RehearsalSong[];
   setlist?: { name: string; gigTitle: string };
 }) {
+  const practiceRef = useRef<HTMLElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [screenMode, setScreenMode] = useState<"inline" | "native" | "focus">("inline");
+  const [calibrations, setCalibrations] = useState<{ profiles: GuitarCalibration[]; selected: string }>({ profiles: [], selected: "" });
+  const [draft, setDraft] = useState<Point[] | null>(null);
+  const [guitarName, setGuitarName] = useState("");
+  const [calibrationError, setCalibrationError] = useState("");
+  const [snapshot, setSnapshot] = useState<{ image: string; corners: Point[]; width: number; height: number } | null>(null);
+  const [keyboardCursor, setKeyboardCursor] = useState<Point | null>(null);
+  const [draftFret, setDraftFret] = useState<3 | 5>(calibrationFret);
+  const [reviewingSaved, setReviewingSaved] = useState(false);
+  const activeCalibration = calibrations.profiles.find(({ id }) => id === calibrations.selected);
+  const marking = Boolean(draft && !reviewingSaved && draft.length < calibrationSteps.length);
+  const anchors = draft && !marking ? draft : activeCalibration?.anchors;
+  const referenceFret = draft ? draftFret : activeCalibration?.referenceFret ?? 3;
+  const expanded = screenMode !== "inline";
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setCalibrations(readGuitarCalibrations()));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    function syncFullscreen() {
+      setScreenMode((mode) => mode === "focus" ? mode : document.fullscreenElement === practiceRef.current ? "native" : "inline");
+    }
+    function exitFocus(event: KeyboardEvent) {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        setScreenMode((mode) => mode === "focus" ? "inline" : mode);
+      }
+    }
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    document.addEventListener("keydown", exitFocus);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+      document.removeEventListener("keydown", exitFocus);
+    };
+  }, []);
+
+  async function toggleScreen() {
+    if (screenMode === "focus") {
+      setScreenMode("inline");
+      return;
+    }
+    const practice = practiceRef.current;
+    if (!practice) return;
+    if (document.fullscreenElement === practice) {
+      await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    try {
+      if (!document.fullscreenEnabled) {
+        setScreenMode("focus");
+        return;
+      }
+      await practice.requestFullscreen();
+    } catch {
+      if (practice.isConnected) setScreenMode("focus");
+    }
+  }
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const landmarkerRef = useRef<HandLandmarkerType | null>(null);
+  const handWorkerRef = useRef<HandWorker | null>(null);
   const arucoDetectorRef = useRef<Detector | null>(null);
-  const animFrameIdRef = useRef<number | null>(null);
   const frettingLandmarksRef = useRef<{ x: number; y: number; z?: number }[] | null>(null);
   const smoothedCornersRef = useRef<Point[] | null>(null);
   const lastMarkerSeenTimeRef = useRef(0);
@@ -143,7 +172,7 @@ export function RehearsalCamera({ songs, setlist }: {
   const [isRightHandedPlayer, setIsRightHandedPlayer] = useState(true);
   const [isMarkerDetected, setIsMarkerDetected] = useState(false);
   const [detectedMarkerId, setDetectedMarkerId] = useState<number | null>(null);
-  const [showPrintModal, setShowPrintModal] = useState(false);
+  const [toolDialog, setToolDialog] = useState<"settings" | "marker" | "chart" | "tempo" | "bars" | "library" | "songs" | "notes" | "delete-profile" | null>(null);
 
   const [nutOffsetRatio, setNutOffsetRatio] = useState(0.35);
   const [fretSpacingRatio, setFretSpacingRatio] = useState(1.20);
@@ -152,21 +181,134 @@ export function RehearsalCamera({ songs, setlist }: {
 
   const [songIndex, setSongIndex] = useState(0);
   const [currentChordIndex, setCurrentChordIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const click = usePracticeClick();
+  const playButtonRef = useRef<HTMLButtonElement>(null);
+  const sectionPlayButtonRef = useRef<HTMLButtonElement>(null);
+  const [playbackMode, setPlaybackMode] = useState<PlaybackMode | null>(null);
+  const [lastSongPlayback, setLastSongPlayback] = useState<"song" | "section" | null>(null);
+  const stopClick = click.stop;
+  const [loopSection, setLoopSection] = useState(false);
+  const [countInBars, setCountInBars] = useState(0);
+  const [speed, setSpeed] = useState(100);
+  const [automaticChoice, setAutomatic] = useState<boolean | null>(null);
+  const [beatsPerChord, setBeatsPerChord] = useState(4);
+  const [songBeats, setSongBeats] = useState<Record<string, Record<number, number>>>({});
+  const [songBars, setSongBars] = useState<Record<string, Record<number, BarTiming>>>({});
+  const [savedSongTimings, setSavedSongTimings] = useState<Record<string, unknown>>({});
+  const [freeChord, setFreeChord] = useState<PracticeShape>({ symbol: "Am", variation: "default" });
+  const [queue, setQueue] = useState<PracticeShape[]>([]);
+  const [queueMode, setQueueMode] = useState(false);
+  const [chosenSong, setChosenSong] = useState<RehearsalSong>();
+  const [freeMode, setFreeMode] = useState(false);
+  const [library, setLibrary] = useState<RehearsalSong[] | null>(null);
+  const [libraryError, setLibraryError] = useState(false);
+  const [tapTimes, setTapTimes] = useState<number[]>([]);
   const [bpmText, setBpmText] = useState(() => String(songTempo(songs[0])));
   const [lockedFingersCount, setLockedFingersCount] = useState(0);
+  const [showTrackingCheck, setShowTrackingCheck] = useState(false);
+  const [trackingTiming, setTrackingTiming] = useState("");
+  const [handVisible, setHandVisible] = useState(false);
 
-  const song = songs[songIndex];
+  const song = freeMode ? undefined : chosenSong ?? songs[songIndex];
+  const arrangement = useMemo(() => song ? chartForPlaying(song, true) : null, [song]);
+  const chart = useMemo(() => chordSequence(arrangement?.preview?.text ?? ""), [arrangement]);
+  const rawChart = useMemo(() => chordSequence(song?.chordChart ?? ""), [song?.chordChart]);
+  const savedSongTiming = song ? savedSongTimings[song.id] ?? song.practiceTiming : undefined;
+  const practiceSections = useMemo(() => songTimingSections(chart), [chart]);
+  const bandBars = useMemo(() => {
+    const saved = readSongTiming(rawChart, savedSongTiming);
+    if (!saved || saved.sections.length !== practiceSections.length) return null;
+    return saved.sections.map(({ meter, holds }, index) => {
+      const { chords } = practiceSections[index];
+      if (holds.length !== chords.length) return null;
+      return compileChordHolds(meter ?? saved.defaultMeter, holds, mergeableChords(chords));
+    });
+  }, [rawChart, savedSongTiming, practiceSections]);
+  const hasSongTiming = Boolean(bandBars?.every(Boolean));
+  const automatic = automaticChoice ?? hasSongTiming;
+  const freeEntries = useMemo(() => queueMode && queue.length ? queue : [freeChord], [queueMode, queue, freeChord]);
+  const freeSteps = useMemo(() => freeEntries.map(({ symbol }) => ({ symbol, section: 0 })), [freeEntries]);
+  const progression = song ? chart.chords : freeSteps;
+  const { sections } = chart;
+  const capo = arrangement?.capo ?? 0;
+  const step = progression[currentChordIndex];
+  const currentChordKey = step?.symbol ?? "";
+  const tuning = song?.tuning?.trim().toLowerCase().replace(/[\s(),/-]/g, "") ?? "";
+  const standardTuning = /^(?:standard(?:tuning)?)?(?:eadgbe)?$/.test(tuning);
+  const currentChord = standardTuning
+    ? chordVariations(currentChordKey).find(({ id }) => id === (!song ? freeEntries[currentChordIndex]?.variation : "default"))?.shape
+    : undefined;
+  const section = step ? sections[step.section] : undefined;
+  const sectionEnd = step ? (sections[step.section + 1]?.start ?? progression.length) - 1 : -1;
+  const defaultPlaybackMode: PlaybackMode = !automatic ? "click" : !song ? "queue" : hasSongTiming && !loopSection ? "song" : "section";
+  const currentPlaybackMode = playbackMode ?? defaultPlaybackMode;
+  const restartMode = lastSongPlayback ?? currentPlaybackMode;
+  const restartLabel = restartMode === "song" ? "Restart Song" : song ? "Restart Section" : "Restart Practice";
+  const mainPlaybackMode: PlaybackMode = song && hasSongTiming && automatic ? "song" : defaultPlaybackMode;
+  const loopRange = song && currentPlaybackMode === "section" && loopSection && section ? { start: section.start, end: sectionEnd }
+    : !song && queueMode && progression.length > 1 ? { start: 0, end: progression.length - 1 } : undefined;
+  const previousIndex = rehearsalNeighbor(currentChordIndex, -1, progression.length, loopRange);
+  const nextIndex = rehearsalNeighbor(currentChordIndex, 1, progression.length, loopRange);
+  const canProjectShape = Boolean(currentChord && (!capo || activeCalibration));
   const parsedBpm = Number(bpmText);
   const bpm = Number.isFinite(parsedBpm) && parsedBpm >= MIN_BPM && parsedBpm <= MAX_BPM ? parsedBpm : songTempo(song);
-  const customProgression = songProgression(song);
-  const progression = customProgression ?? DEFAULT_PROGRESSION;
-  const currentChordKey = progression[currentChordIndex] ?? progression[0];
-  const currentChord = CHORDS[currentChordKey];
+  const practiceBpm = Math.max(MIN_BPM, Math.round(bpm * speed / 100));
+  const getTrackingDisplay = useEffectEvent(() => ({ currentChord, step, capo, canProjectShape, showTrackingCheck }));
+  const suspendCamera = useEffectEvent(() => {
+    if (document.hidden && cameraEnabled) stopCamera();
+  });
 
   useEffect(() => {
-    if (!cameraEnabled) return;
+    const onVisibility = () => suspendCamera();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (cameraStatus !== "ready") return;
     let cancelled = false;
+    let worker: Worker | undefined;
+    let workerDeadline: number | undefined;
+    let fallbackDeadline: number | undefined;
+    let fallbackExpired = false;
+
+    async function initHandFallback() {
+      fallbackDeadline = window.setTimeout(() => {
+        fallbackExpired = true;
+        if (!cancelled) setModelStatus("error");
+      }, 15_000);
+      try {
+        const { FilesetResolver, HandLandmarker } = await import("@mediapipe/tasks-vision");
+        const vision = await FilesetResolver.forVisionTasks(visionWasmPath);
+        if (cancelled || fallbackExpired) return;
+        let landmarker: HandLandmarkerType;
+        try {
+          landmarker = await HandLandmarker.createFromOptions(vision, handLandmarkerOptions("GPU"));
+        } catch {
+          if (cancelled || fallbackExpired) return;
+          landmarker = await HandLandmarker.createFromOptions(vision, handLandmarkerOptions("CPU"));
+        }
+        if (cancelled || fallbackExpired) landmarker.close();
+        else {
+          landmarkerRef.current = landmarker;
+          setModelStatus("ready");
+        }
+      } catch {
+        if (!cancelled) setModelStatus("error");
+      } finally {
+        window.clearTimeout(fallbackDeadline);
+      }
+    }
+
+    function startHandFallback() {
+      if (cancelled || !worker) return;
+      window.clearTimeout(workerDeadline);
+      window.clearTimeout(handWorkerRef.current?.deadline);
+      worker.terminate();
+      worker = undefined;
+      handWorkerRef.current = null;
+      void initHandFallback();
+    }
 
     async function initVision() {
       try {
@@ -182,49 +324,49 @@ export function RehearsalCamera({ songs, setlist }: {
         arucoDetectorRef.current = {
           detect(image) {
             const markers = printedMarkers.detect(image);
-            if (markers.length > 0) {
+            const printed = markers.find(({ id }) => id === TARGET_MARKER_ID);
+            if (printed) {
               legacyTracking = false;
-              return markers;
+              return [printed];
             }
             const now = performance.now();
             if (!legacyTracking && now < scanLegacyAfter) return [];
             scanLegacyAfter = now + 200;
-            const legacy = legacyMarkers.detect(image);
-            legacyTracking = legacy.length > 0;
-            return legacy;
+            const legacy = legacyMarkers.detect(image).find(({ id }) => id === TARGET_MARKER_ID);
+            legacyTracking = Boolean(legacy);
+            return legacy ? [legacy] : [];
           },
         };
         setDetectorReady(true);
 
-        const { FilesetResolver, HandLandmarker } = await import("@mediapipe/tasks-vision");
-        const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm");
-        if (cancelled) return;
-
-        const createLandmarker = (delegate: "GPU" | "CPU") => HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-            delegate,
-          },
-          runningMode: "VIDEO",
-          numHands: 2,
-          minHandDetectionConfidence: 0.35,
-          minHandPresenceConfidence: 0.35,
-          minTrackingConfidence: 0.35,
-        });
-
-        let landmarker: HandLandmarkerType;
-        try {
-          landmarker = await createLandmarker("GPU");
-        } catch {
-          if (cancelled) return;
-          landmarker = await createLandmarker("CPU");
-        }
-        if (cancelled) {
-          landmarker.close();
+        if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap !== "function") {
+          void initHandFallback();
           return;
         }
-        landmarkerRef.current = landmarker;
-        setModelStatus("ready");
+        try {
+          worker = new Worker(new URL("./rehearsal-hand.worker.ts", import.meta.url), { type: "module" });
+        } catch {
+          void initHandFallback();
+          return;
+        }
+        const engine: HandWorker = { worker, busy: false, fallback: startHandFallback };
+        workerDeadline = window.setTimeout(startHandFallback, 8000);
+        worker.onerror = startHandFallback;
+        worker.onmessage = ({ data }: MessageEvent<{ type: "ready" | "error" } | (HandSample & { type: "sample" })>) => {
+          if (cancelled || !worker) return;
+          if (data.type === "error") startHandFallback();
+          if (data.type === "ready") {
+            window.clearTimeout(workerDeadline);
+            handWorkerRef.current = engine;
+            setModelStatus("ready");
+          }
+          if (data.type === "sample") {
+            window.clearTimeout(engine.deadline);
+            engine.busy = false;
+            engine.receive?.(data);
+            engine.receive = undefined;
+          }
+        };
       } catch (error) {
         if (!cancelled) {
           console.error("Could not start AR tracking", error);
@@ -236,20 +378,27 @@ export function RehearsalCamera({ songs, setlist }: {
     void initVision();
     return () => {
       cancelled = true;
+      window.clearTimeout(workerDeadline);
+      window.clearTimeout(fallbackDeadline);
+      window.clearTimeout(handWorkerRef.current?.deadline);
+      worker?.terminate();
+      handWorkerRef.current = null;
       landmarkerRef.current?.close();
       landmarkerRef.current = null;
       arucoDetectorRef.current = null;
       frettingLandmarksRef.current = null;
     };
-  }, [cameraEnabled, modelAttempt]);
+  }, [cameraStatus, modelAttempt]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!cameraEnabled || !video) return;
     let cancelled = false;
     let stream: MediaStream | undefined;
+    let watchdog: number | undefined;
 
     function stopStream() {
+      window.clearInterval(watchdog);
       for (const track of stream?.getTracks() ?? []) {
         track.removeEventListener("ended", handleEnded);
         track.stop();
@@ -271,7 +420,7 @@ export function RehearsalCamera({ songs, setlist }: {
           return;
         }
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: cameraFacing, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: cameraFacing, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 1280 }, frameRate: { ideal: 30, max: 30 } },
           audio: false,
         });
         if (cancelled) {
@@ -286,6 +435,18 @@ export function RehearsalCamera({ songs, setlist }: {
         if (!cancelled && track.readyState !== "ended") {
           setActualFacing(track.getSettings().facingMode);
           setCameraStatus("ready");
+          let lastTime = element.currentTime;
+          let lastFrameAt = performance.now();
+          watchdog = window.setInterval(() => {
+            if (element.currentTime !== lastTime) {
+              lastTime = element.currentTime;
+              lastFrameAt = performance.now();
+            } else if (!document.hidden && performance.now() - lastFrameAt > 3500) {
+              stopStream();
+              setCameraError("The camera stopped delivering frames. Restart it to continue.");
+              setCameraStatus("error");
+            }
+          }, 500);
         }
       } catch (error) {
         stopStream();
@@ -306,20 +467,95 @@ export function RehearsalCamera({ songs, setlist }: {
   // Main Detection Loop (ArUco Marker Tracking + MediaPipe Finger Hit Detection)
   useEffect(() => {
     if (cameraStatus !== "ready") return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!video || !canvas || !ctx) {
+      const frame = requestAnimationFrame(() => {
+        setCameraError("Canvas rendering is unavailable in this browser.");
+        setCameraStatus("error");
+        setCameraEnabled(false);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    const source = video, overlayCanvas = canvas, overlay = ctx;
+    const frameCallback = typeof video.requestVideoFrameCallback === "function";
+    let frameId: number;
     let lastVideoTime = -1;
+    let lastFullScan = -Infinity;
+    let lastMarkerScan = -Infinity;
+    let lastHandScan = -Infinity;
+    let lastHandSeen = -Infinity;
+    let handScanInterval = 55;
+    let lastMarkerId: number | undefined;
+    let markerScanCorners: Point[] | null = null;
+    let lastStep: typeof step;
+    let lastHandVisible: boolean | undefined;
+    let lastHits: number | undefined;
+    let markerMs = 0, handMs = 0, timingAt = -Infinity;
+    let cancelled = false;
+    let markerEpoch = 0;
+    const pendingHand: { sample: TrackedHand | null } = { sample: null };
+    let targets: FretTarget[] = [];
+    let positionMatches = new Map<number, number>();
+    const fingerMatches: ReturnType<typeof updateFretFeedback>[] = [];
+    const reliableHands: (TrackedHand["boardHand"] | undefined)[] = [];
+    const obscuredTargets: boolean[] = [];
+    let fullFrameUntil = 0;
+    let previousHandCrop: ReturnType<typeof frettingHandCrop> = null;
+    let handCanvas: HTMLCanvasElement | undefined;
+    const board = anchors ? calibratedFretboard(anchors, referenceFret) : null;
+    const filterMarker = makeMarkerFilter(anchors ?? draft ?? []);
+    if (!offscreenCanvasRef.current) offscreenCanvasRef.current = document.createElement("canvas");
+    const off = offscreenCanvasRef.current;
+    const offCtx = off.getContext("2d", { willReadFrequently: true });
 
-    function renderLoop() {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
+    function approximateBoard(corners: Point[]) {
+      return basicFretboard(corners, nutOffsetRatio, fretSpacingRatio, neckWidthRatio, invertNeckDirection);
+    }
+
+    function scheduleFrame() {
+      frameId = frameCallback ? source.requestVideoFrameCallback(renderLoop) : requestAnimationFrame(renderLoop);
+    }
+
+    function renderLoop(now: number, metadata?: VideoFrameCallbackMetadata) {
+      scheduleFrame();
+      const video = source, canvas = overlayCanvas;
       const landmarker = landmarkerRef.current;
       const arucoDetector = arucoDetectorRef.current;
 
-      if (video && canvas && video.readyState >= 2) {
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const videoTime = metadata?.mediaTime ?? video.currentTime;
+      if (video.readyState >= 2 && videoTime !== lastVideoTime) {
+        lastVideoTime = videoTime;
+        const { currentChord, step, capo, canProjectShape, showTrackingCheck } = getTrackingDisplay();
+        if (step !== lastStep) {
+          pendingHand.sample = null;
+          markerEpoch++;
+          fingerMatches.length = 0;
+          reliableHands.length = obscuredTargets.length = 0;
+          positionMatches.clear();
+          lastHits = 0;
+          setLockedFingersCount(0);
+          targets = currentChord?.frets.flatMap((fret, string) => {
+            const finger = currentChord.fingers[string];
+            return typeof fret === "number" && fret > 0 && finger
+              ? [{ string, fret: fret + capo, finger, barre: finger === 1 && currentChord.barre === fret }] : [];
+          }) ?? [];
+          lastStep = step;
+        }
+        const frameTime = now;
+        const ctx = overlay;
         if (ctx) {
           if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
             canvas.width = video.videoWidth || 1280;
             canvas.height = video.videoHeight || 720;
+            markerEpoch++;
+            previousHandCrop = null;
+            fullFrameUntil = 0;
+            smoothedCornersRef.current = null;
+            lastMarkerSeenTimeRef.current = 0;
+            setIsMarkerDetected(false);
+            setLockedFingersCount(0);
           }
 
           ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -330,79 +566,183 @@ export function RehearsalCamera({ songs, setlist }: {
           // -------------------------------------------------------------
           // 1. RUN ARUCO DETECTION IN FRAME
           // -------------------------------------------------------------
-          if (arucoDetector) {
-            // Draw current video frame to offscreen canvas for ArUco analysis
-            if (!offscreenCanvasRef.current) {
-              offscreenCanvasRef.current = document.createElement("canvas");
+          const previous = smoothedCornersRef.current;
+          const engine = handWorkerRef.current;
+          const handDue = !draft && canProjectShape && frameTime - lastHandScan >= (engine ? 50 : handScanInterval)
+            && Boolean(engine ? !engine.busy : landmarker);
+          let frameCorners: Point[] | undefined;
+          if (arucoDetector && offCtx && (handDue || frameTime - lastMarkerScan >= (previous ? 26 : 58))) {
+            const started = performance.now();
+            lastMarkerScan = frameTime;
+            const crop = previous && frameTime - lastMarkerSeenTimeRef.current < 150 ? markerCrop(markerScanCorners ?? previous, W, H) : null;
+            const fullScan = W > markerScanWidth && frameTime - lastMarkerSeenTimeRef.current > 90
+              && frameTime - lastFullScan >= fullMarkerScanInterval;
+            function scan(x: number, y: number, width: number, height: number, outputWidth: number) {
+              if (!offCtx || !arucoDetector || !video) return null;
+              const outputHeight = Math.max(1, Math.round(height * outputWidth / width));
+              if (off.width !== outputWidth || off.height !== outputHeight) {
+                off.width = outputWidth;
+                off.height = outputHeight;
+              }
+              offCtx.drawImage(video, x, y, width, height, 0, 0, outputWidth, outputHeight);
+              const found = arucoDetector.detect(offCtx.getImageData(0, 0, outputWidth, outputHeight));
+              const target = found.find(({ id }) => id === TARGET_MARKER_ID);
+              return target && {
+                id: target.id,
+                corners: target.corners.map((corner) => ({ x: x + corner.x * width / outputWidth, y: y + corner.y * height / outputHeight })),
+              };
             }
-            const off = offscreenCanvasRef.current;
-            if (off.width !== W || off.height !== H) {
-              off.width = W;
-              off.height = H;
-            }
-            const offCtx = off.getContext("2d", { willReadFrequently: true });
-            if (offCtx) {
-              offCtx.drawImage(video, 0, 0, W, H);
-              const imgData = offCtx.getImageData(0, 0, W, H);
-              const markers = arucoDetector.detect(imgData);
-
-              if (markers && markers.length > 0) {
-                // Find target marker #0 or take the first marker found
-                const targetMarker = markers.find((m) => m.id === TARGET_MARKER_ID) || markers[0];
+            const cropResult = crop && crop.width > 0 && crop.height > 0
+              ? scan(crop.x, crop.y, crop.width, crop.height, Math.min(384, Math.max(64, Math.ceil(crop.width / 32) * 32))) : null;
+            // Keep a recent good lock through a single missed crop. Reacquire over the frame if it persists.
+            const frameScan = !cropResult && (!crop || frameTime - lastMarkerSeenTimeRef.current > 70);
+            if (frameScan && fullScan) lastFullScan = frameTime;
+            const targetMarker = cropResult ?? (frameScan ? scan(0, 0, W, H, fullScan ? W : Math.min(W, markerScanWidth)) : null);
+            const swapped = targetMarker?.id !== lastMarkerId;
+            const filtered = targetMarker && filterMarker(targetMarker.corners, frameTime, !previous || swapped);
+            if (targetMarker && filtered) {
+              frameCorners = targetMarker.corners;
+              if (!previous || swapped) {
+                fingerMatches.length = 0;
+                reliableHands.length = obscuredTargets.length = 0;
+                positionMatches.clear();
+                frettingLandmarksRef.current = null;
+                lastHandSeen = -Infinity;
+                markerEpoch++;
                 setDetectedMarkerId(targetMarker.id);
                 setIsMarkerDetected(true);
-                lastMarkerSeenTimeRef.current = performance.now();
-
-                // Smooth corners with EMA to eliminate camera noise jitter
-                if (!smoothedCornersRef.current) {
-                  smoothedCornersRef.current = targetMarker.corners.map((c) => ({ x: c.x, y: c.y }));
-                } else {
-                  const sc = smoothedCornersRef.current;
-                  for (let i = 0; i < 4; i++) {
-                    sc[i].x += (targetMarker.corners[i].x - sc[i].x) * 0.45;
-                    sc[i].y += (targetMarker.corners[i].y - sc[i].y) * 0.45;
-                  }
-                }
-              } else {
-                // Decay after 500ms of lost marker
-                if (performance.now() - lastMarkerSeenTimeRef.current > 500) {
-                  setIsMarkerDetected(false);
-                  smoothedCornersRef.current = null;
-                }
               }
+              lastMarkerId = targetMarker.id;
+              markerScanCorners = targetMarker.corners;
+              lastMarkerSeenTimeRef.current = frameTime;
+              smoothedCornersRef.current = filtered;
+            } else if (frameTime - lastMarkerSeenTimeRef.current > markerGracePeriod && previous) {
+              fingerMatches.length = 0;
+              setIsMarkerDetected(false);
+              smoothedCornersRef.current = null;
+              setLockedFingersCount(0);
+              lastHits = 0;
+              markerEpoch++;
             }
+            markerMs = markerMs ? markerMs * 0.8 + (performance.now() - started) * 0.2 : performance.now() - started;
           }
 
           // -------------------------------------------------------------
           // 2. RUN MEDIAPIPE TO TRACK FRETTING FINGERTIPS
           // -------------------------------------------------------------
-          if (landmarker && video.currentTime !== lastVideoTime) {
-            lastVideoTime = video.currentTime;
-            const startTimeMs = performance.now();
-            const results = landmarker.detectForVideo(video, startTimeMs);
-
-            let detectedFretting: { x: number; y: number; z?: number }[] | null = null;
-            if (results.landmarks && results.landmarks.length > 0) {
-              const targetCategory = isRightHandedPlayer ? "Left" : "Right";
-
-              results.landmarks.forEach((landmarks, idx) => {
-                const category = results.handednesses?.[idx]?.[0]?.categoryName;
-                if (results.landmarks.length === 1 || category === targetCategory) {
-                  detectedFretting = landmarks;
-                }
-              });
+          const corners = smoothedCornersRef.current;
+          const marker = corners && (anchors || draft) ? quadMapping(corners) : null;
+          if (frameCorners && corners && handDue) {
+            const started = performance.now();
+            lastHandScan = started;
+            const epoch = markerEpoch;
+            const markerOrigin = frameCorners[0];
+            const samplePose = board ? quadMapping(corners) : approximateBoard(corners);
+            const end = fretPosition(Math.max(5, ...targets.map((target) => target.fret)));
+            const projected = [[0, 0], [1, 0], [0, end], [1, end]].flatMap(([x, y]) => {
+              const local = board?.project(x, y);
+              const point = board ? local && samplePose?.project(local.x, local.y) : samplePose?.project(x, y);
+              return point ? [point] : [];
+            });
+            const crop = started < fullFrameUntil ? null : frettingHandCrop(projected, W, H, previousHandCrop);
+            previousHandCrop = crop;
+            const region = crop ?? { x: 0, y: 0, width: W, height: H };
+            function toBoard(point: Point) {
+              const local = samplePose?.unproject({ x: point.x * W, y: point.y * H });
+              if (!local) return null;
+              return board ? board.unproject(local) : local;
             }
-            frettingLandmarksRef.current = detectedFretting;
+            const accept = (results: HandSample) => {
+              const elapsed = performance.now() - started;
+              handMs = handMs ? handMs * 0.8 + elapsed * 0.2 : elapsed;
+              if (cancelled || epoch !== markerEpoch || elapsed > handGracePeriod) return;
+              const cameraHands = results.landmarks.map((hand) => hand.map((point) => ({
+                x: (region.x + point.x * region.width) / W,
+                y: (region.y + point.y * region.height) / H,
+              })));
+              const hand = chooseFrettingHand(cameraHands, results.handednesses.map((categories) => categories[0]?.categoryName ?? ""),
+                isRightHandedPlayer ? "Left" : "Right", (point) => {
+                  const local = toBoard(point);
+                  return local ? Math.max(0, -local.x, local.x - 1) + Math.max(0, -local.y, local.y - 1.3)
+                    : Math.hypot(point.x - markerOrigin.x / W, point.y - markerOrigin.y / H) * 4;
+                });
+              if (crop && (!hand || ![0, 5, 9, 13, 17].every((index) => {
+                const p = hand[index];
+                return p && p.x * W > region.x + 6 && p.x * W < region.x + region.width - 6
+                  && p.y * H > region.y + 6 && p.y * H < region.y + region.height - 6;
+              }))) fullFrameUntil = performance.now() + 420;
+              if (hand) pendingHand.sample = { epoch, time: started, hand, boardHand: hand.map(toBoard) };
+            };
+            if (engine) {
+              engine.busy = true;
+              engine.receive = accept;
+              engine.deadline = window.setTimeout(engine.fallback, 1500);
+              const width = Math.min(768, region.width);
+              void createImageBitmap(video, region.x, region.y, region.width, region.height, {
+                resizeWidth: width, resizeHeight: Math.max(1, Math.round(region.height * width / region.width)),
+              }).then((frame) => {
+                if (cancelled || handWorkerRef.current !== engine) {
+                  frame.close();
+                  engine.busy = false;
+                  engine.receive = undefined;
+                  return;
+                }
+                try {
+                  engine.worker.postMessage({ frame, time: started }, [frame]);
+                } catch {
+                  frame.close();
+                  engine.fallback();
+                }
+              }, () => {
+                if (!cancelled) engine.fallback();
+              });
+            } else if (landmarker) {
+              try {
+                if (crop) {
+                  handCanvas ??= document.createElement("canvas");
+                  if (handCanvas.width !== crop.width) handCanvas.width = crop.width;
+                  if (handCanvas.height !== crop.height) handCanvas.height = crop.height;
+                  handCanvas.getContext("2d")?.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
+                }
+                accept(landmarker.detectForVideo(crop && handCanvas ? handCanvas : video, started));
+                handScanInterval = Math.max(55, Math.min(140, (performance.now() - started) * 3));
+              } catch {
+                landmarkerRef.current = null;
+                landmarker.close();
+                lastHandSeen = -Infinity;
+                setModelStatus("error");
+              }
+            }
           }
 
-          const currentFretting = frettingLandmarksRef.current;
+          const handSample = pendingHand.sample;
+          pendingHand.sample = null;
+          const sampledHand = Boolean(handSample && corners && handSample.epoch === markerEpoch && frameTime - handSample.time <= handGracePeriod);
+          if (sampledHand && handSample) {
+            lastHandSeen = handSample.time;
+            frettingLandmarksRef.current = handSample.hand;
+            positionMatches = matchFretTargets(handSample.boardHand, targets, fingerMatches);
+          }
+          const currentFretting = corners && !draft && frameTime - lastHandSeen <= handGracePeriod ? frettingLandmarksRef.current : null;
+          if (showTrackingCheck && frameTime - timingAt >= 750) {
+            timingAt = frameTime;
+            setTrackingTiming(`Marker ${markerMs.toFixed(0)} ms · Hand ${handMs ? `${handMs.toFixed(0)} ms` : "—"}${engine ? " · Worker" : ""}`);
+          }
+          if (lastHandVisible !== Boolean(currentFretting)) {
+            lastHandVisible = Boolean(currentFretting);
+            setHandVisible(lastHandVisible);
+          }
 
           // -------------------------------------------------------------
           // 3. IF ARUCO DETECTED: PROJECT ONLY THE CHORD TARGET DOTS!
           // -------------------------------------------------------------
-          const corners = smoothedCornersRef.current;
           if (corners && corners.length === 4) {
             ctx.save();
+            const estimated = !board && !draft ? approximateBoard(corners) : null;
+            function project(string: number, fret: number) {
+              const point = board && board.project(string, fret);
+              return point ? marker?.project(point.x, point.y) : estimated?.project(string, fret);
+            }
 
             // 4 Corners of the ArUco marker:
             // c0 = Top-Left, c1 = Top-Right, c2 = Bottom-Right, c3 = Bottom-Left
@@ -410,41 +750,6 @@ export function RehearsalCamera({ songs, setlist }: {
             const c1 = corners[1];
             const c2 = corners[2];
             const c3 = corners[3];
-
-            // Top edge center & Bottom edge center
-            const topEdgeCenter = { x: (c0.x + c1.x) / 2, y: (c0.y + c1.y) / 2 };
-            const bottomEdgeCenter = { x: (c3.x + c2.x) / 2, y: (c3.y + c2.y) / 2 };
-
-            // Left edge center & Right edge center
-            const leftEdgeCenter = { x: (c0.x + c3.x) / 2, y: (c0.y + c3.y) / 2 };
-            const rightEdgeCenter = { x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 };
-
-            // Marker dimension in pixels
-            const markerSizePx = Math.hypot(c1.x - c0.x, c1.y - c0.y) || 40;
-
-            // Direction vector pointing down the guitar neck (from headstock towards body)
-            const rawNeckDx = bottomEdgeCenter.x - topEdgeCenter.x;
-            const rawNeckDy = bottomEdgeCenter.y - topEdgeCenter.y;
-            const neckLen = Math.hypot(rawNeckDx, rawNeckDy) || 1;
-            const dirMult = invertNeckDirection ? -1 : 1;
-            const ux = (rawNeckDx / neckLen) * dirMult;
-            const uy = (rawNeckDy / neckLen) * dirMult;
-
-            // Direction vector across strings (from Low E to High e)
-            const rawStrDx = rightEdgeCenter.x - leftEdgeCenter.x;
-            const rawStrDy = rightEdgeCenter.y - leftEdgeCenter.y;
-            const strLen = Math.hypot(rawStrDx, rawStrDy) || 1;
-            const nx = rawStrDx / strLen;
-            const ny = rawStrDy / strLen;
-
-            // Nut Position: sits just below the marker's bottom edge
-            const nutCenter = {
-              x: bottomEdgeCenter.x + ux * (markerSizePx * nutOffsetRatio),
-              y: bottomEdgeCenter.y + uy * (markerSizePx * nutOffsetRatio)
-            };
-
-            const singleFretDist = markerSizePx * fretSpacingRatio;
-            const totalNeckWidth = markerSizePx * neckWidthRatio;
 
             // Draw subtle corner indicator on the ArUco marker (verifying tracking lock)
             ctx.beginPath();
@@ -457,63 +762,123 @@ export function RehearsalCamera({ songs, setlist }: {
             ctx.lineWidth = 2;
             ctx.stroke();
 
-            // RENDER ONLY THE GLOWING CHORD TARGET DOTS ON THE FRETS!
+            if (draft && marker) {
+              if (board && !marking) {
+                ctx.strokeStyle = "rgba(216, 199, 255, 0.85)";
+                ctx.lineWidth = 2;
+                const drawLine = (start?: Point | null, end?: Point | null) => {
+                  if (!start || !end) return;
+                  ctx.beginPath();
+                  ctx.moveTo(start.x, start.y);
+                  ctx.lineTo(end.x, end.y);
+                  ctx.stroke();
+                };
+                for (let string = 0; string < 6; string++) drawLine(project(string / 5, 0), project(string / 5, fretPosition(referenceFret)));
+                for (let fret = 0; fret <= referenceFret; fret++) drawLine(project(0, fretPosition(fret)), project(1, fretPosition(fret)));
+              }
+              draft.forEach((anchor, index) => {
+                const point = marker.project(anchor.x, anchor.y);
+                if (!point) return;
+                ctx.fillStyle = "#e4d9ff";
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, 9, 0, 2 * Math.PI);
+                ctx.fill();
+                ctx.font = "bold 11px sans-serif";
+                ctx.fillStyle = "#171325";
+                ctx.fillText(String(index + 1), point.x - 3, point.y + 4);
+              });
+              ctx.restore();
+              return;
+            }
+
+            if (!currentChord || !canProjectShape) {
+              ctx.restore();
+              return;
+            }
+
             let hitsCount = 0;
+            const debugPoints: { tip: Point; pad: Point | null }[] = [];
 
             currentChord.frets.forEach((fretVal, stringIdx) => {
               const fingerNum = currentChord.fingers[stringIdx];
-              const stringOffset = ((stringIdx - 2.5) / 5) * totalNeckWidth;
+              const mapped = project(stringIdx / 5, typeof fretVal === "number" && fretVal > 0
+                ? fretCenter(fretVal + capo) : capo ? fretPosition(capo) : -0.08);
+              if (!mapped) return;
 
               if (fretVal === "X") {
                 // Muted String Red Marker at Nut
-                const mX = nutCenter.x + nx * stringOffset - ux * (markerSizePx * 0.25);
-                const mY = nutCenter.y + ny * stringOffset - uy * (markerSizePx * 0.25);
+                const mX = mapped.x;
+                const mY = mapped.y;
                 ctx.font = "bold 15px sans-serif";
                 ctx.fillStyle = "#ef4444";
                 ctx.textAlign = "center";
                 ctx.fillText("✕", mX, mY + 5);
                 ctx.textAlign = "left";
               } else if (fretVal === 0) {
-                // Open String Green Marker at Nut
-                const oX = nutCenter.x + nx * stringOffset - ux * (markerSizePx * 0.25);
-                const oY = nutCenter.y + ny * stringOffset - uy * (markerSizePx * 0.25);
+                // Open strings are shown in a separate color from confirmed targets.
+                const oX = mapped.x;
+                const oY = mapped.y;
                 ctx.beginPath();
                 ctx.arc(oX, oY, 7, 0, 2 * Math.PI);
-                ctx.strokeStyle = "#10b981";
+                ctx.strokeStyle = "#67e8f9";
                 ctx.lineWidth = 2.2;
-                ctx.shadowColor = "#10b981";
-                ctx.shadowBlur = 10;
                 ctx.stroke();
-                ctx.shadowBlur = 0;
               } else if (typeof fretVal === "number" && fretVal > 0) {
-                // Target Dot placed ON THE PHYSICAL FRET
-                // Midpoint of fret: (fretVal - 0.5) * singleFretDist
-                const alongFret = (fretVal - 0.5) * singleFretDist;
-                const dotX = (nutCenter.x + ux * alongFret) + nx * stringOffset;
-                const dotY = (nutCenter.y + uy * alongFret) + ny * stringOffset;
-
-                // Hit Detection: check if matching fingertip touches this dot
-                let isHit = false;
-                if (currentFretting && fingerNum) {
-                  const tipIndex = FINGERTIPS[fingerNum];
-                  const tipLm = currentFretting[tipIndex];
-                  if (tipLm) {
-                    const tipScreenX = tipLm.x * W;
-                    const tipScreenY = tipLm.y * H;
-                    const dist = Math.hypot(tipScreenX - dotX, tipScreenY - dotY);
-                    if (dist < 38) {
-                      isHit = true;
-                      hitsCount++;
+                const { x: dotX, y: dotY } = mapped;
+                const target = targets.find((item) => item.string === stringIdx);
+                const previous = fingerMatches[stringIdx];
+                const chosenFinger = positionMatches.get(stringIdx) ?? previous?.finger ?? fingerNum;
+                const tipIndex = chosenFinger ? fingertips[chosenFinger] : 0;
+                const tip = chosenFinger ? currentFretting?.[tipIndex] : null;
+                if (tip && showTrackingCheck) {
+                  const joint = currentFretting?.[tipIndex - 1];
+                  const pad = joint ? fingerPad(tip, joint) : null;
+                  debugPoints.push({ tip: { x: tip.x * W, y: tip.y * H }, pad: pad ? { x: pad.x * W, y: pad.y * H } : null });
+                }
+                if (sampledHand && handSample && target) {
+                  let matched = positionMatches.get(stringIdx);
+                  let moved = false;
+                  let hidden = false;
+                  if (previous?.confirmed) {
+                    const hand = handSample.boardHand;
+                    const assignedElsewhere = !target.barre && matched !== previous.finger && Array.from(positionMatches.values()).includes(previous.finger);
+                    const reliable = reliableHands[stringIdx];
+                    hidden = Boolean(matched === undefined && !assignedElsewhere && reliable
+                      && partiallyHiddenFret(hand, reliable, target, previous.finger));
+                    if (!hidden) {
+                      if (matched === undefined && !assignedElsewhere && retainedFretPosition(hand, target, previous.finger)) matched = previous.finger;
+                      moved = assignedElsewhere || clearlyMovedFromFret(hand, target, previous.finger);
                     }
+                  }
+                  obscuredTargets[stringIdx] = hidden;
+                  // A hidden tip can retain a match briefly. Only a fresh measurement renews it.
+                  if (!hidden) fingerMatches[stringIdx] = updateFretFeedback(previous, matched, frameTime, moved);
+                  if (positionMatches.has(stringIdx)) reliableHands[stringIdx] = handSample.boardHand;
+                }
+                const feedback = fretFeedbackState(fingerMatches[stringIdx], frameTime, obscuredTargets[stringIdx] || !currentFretting);
+                const isHit = feedback === "matched";
+                if (isHit) hitsCount++;
+
+                const color = isHit ? matchColor : feedback === "uncertain" ? "#a1a1aa" : fingerColors[(fingerNum || 1) - 1].color;
+
+                if (showTrackingCheck && target) {
+                  const { left, right, near, far } = fretContactArea(target);
+                  const a = project(left, near), b = project(right, near), c = project(right, far), d = project(left, far);
+                  if (a && b && c && d) {
+                    ctx.beginPath();
+                    ctx.moveTo(a.x, a.y);
+                    ctx.lineTo(b.x, b.y);
+                    ctx.lineTo(c.x, c.y);
+                    ctx.lineTo(d.x, d.y);
+                    ctx.closePath();
+                    ctx.fillStyle = color + "35";
+                    ctx.fill();
                   }
                 }
 
-                const color = isHit ? "#10b981" : (FINGER_COLORS[fingerNum || 1] || "#06b6d4");
-                const pulse = isHit ? 1.4 : 1 + Math.sin(performance.now() / 220) * 0.12;
-
                 // Outer Glowing Halo ON THE FRET
                 ctx.beginPath();
-                ctx.arc(dotX, dotY, 16 * pulse, 0, 2 * Math.PI);
+                ctx.arc(dotX, dotY, 16, 0, 2 * Math.PI);
                 ctx.fillStyle = `${color}38`;
                 ctx.fill();
 
@@ -521,10 +886,7 @@ export function RehearsalCamera({ songs, setlist }: {
                 ctx.beginPath();
                 ctx.arc(dotX, dotY, 10.5, 0, 2 * Math.PI);
                 ctx.fillStyle = color;
-                ctx.shadowColor = color;
-                ctx.shadowBlur = isHit ? 22 : 14;
                 ctx.fill();
-                ctx.shadowBlur = 0;
 
                 // Finger Label (F1, F2, F3 or ✓ when pressed!)
                 ctx.font = "bold 11px Inter, sans-serif";
@@ -535,21 +897,34 @@ export function RehearsalCamera({ songs, setlist }: {
               }
             });
 
-            setLockedFingersCount(hitsCount);
+            for (const { tip, pad } of debugPoints) {
+              ctx.strokeStyle = "#67e8f9";
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(tip.x, tip.y, 7, 0, Math.PI * 2);
+              ctx.stroke();
+              if (pad) {
+                ctx.fillStyle = "#fcd34d";
+                ctx.fillRect(pad.x - 2.5, pad.y - 2.5, 5, 5);
+              }
+            }
+            if (lastHits !== hitsCount) {
+              lastHits = hitsCount;
+              setLockedFingersCount(hitsCount);
+            }
             ctx.restore();
           }
         }
       }
 
-      animFrameIdRef.current = requestAnimationFrame(renderLoop);
     }
 
-    animFrameIdRef.current = requestAnimationFrame(renderLoop);
+    scheduleFrame();
 
     return () => {
-      if (animFrameIdRef.current) {
-        cancelAnimationFrame(animFrameIdRef.current);
-      }
+      cancelled = true;
+      if (frameCallback) source.cancelVideoFrameCallback(frameId);
+      else cancelAnimationFrame(frameId);
     };
   }, [
     cameraStatus,
@@ -558,28 +933,193 @@ export function RehearsalCamera({ songs, setlist }: {
     neckWidthRatio,
     invertNeckDirection,
     isRightHandedPlayer,
-    currentChord
+    anchors,
+    draft,
+    marking,
+    referenceFret,
   ]);
 
-  useEffect(() => {
-    if (!isPlaying) return;
-    const interval = setInterval(() => {
-      setCurrentChordIndex((current) => (current + 1) % progression.length);
-    }, (60 / bpm) * 4 * 1000);
-    return () => clearInterval(interval);
-  }, [isPlaying, bpm, progression.length]);
 
-  function moveChord(offset: number) {
-    setCurrentChordIndex((current) => (current + offset + progression.length) % progression.length);
+  const selectChord = useCallback((index: number) => {
+    if (index === currentChordIndex || !progression[index]) return;
+    if (currentPlaybackMode !== "click") stopClick();
+    setLockedFingersCount(0);
+    setCurrentChordIndex(index);
+  }, [currentPlaybackMode, currentChordIndex, progression, stopClick]);
+
+  function resetPractice(tempo: number) {
+    click.stop();
+    setCurrentChordIndex(0);
+    setLockedFingersCount(0);
+    setBpmText(String(tempo));
+    setLoopSection(false);
+    setPlaybackMode(null);
+    setLastSongPlayback(null);
+    setAutomatic(null);
+    setSpeed(100);
+    setTapTimes([]);
   }
 
   function chooseSong(index: number) {
     setSongIndex(index);
-    setCurrentChordIndex(0);
-    setIsPlaying(false);
-    setLockedFingersCount(0);
-    setBpmText(String(songTempo(songs[index])));
+    setChosenSong(undefined);
+    setFreeMode(false);
+    resetPractice(songTempo(songs[index]));
   }
+
+  function practiceShape(shape: PracticeShape) {
+    if (song || queueMode) resetPractice(100);
+    if (song || queueMode || shape.symbol !== freeChord.symbol || shape.variation !== freeChord.variation) {
+      setFreeMode(true);
+      setFreeChord(shape);
+      setQueueMode(false);
+      setLockedFingersCount(0);
+    }
+    setToolDialog(null);
+  }
+
+  async function openSongChooser() {
+    setToolDialog("songs");
+    setLibraryError(false);
+    try {
+      setLibrary(await workspaceRequest<RehearsalSong[]>("/api/songs", "Could not load the repertoire."));
+    } catch {
+      setLibraryError(true);
+    }
+  }
+
+  const durations = song ? songBeats[song.id] : undefined;
+  const sessionBars = song ? songBars[song.id] : undefined;
+  const savedBars = Object.fromEntries(practiceSections.flatMap((_, index) => {
+    const timing = sessionBars?.[index] ?? bandBars?.[index];
+    return timing ? [[index, timing]] : [];
+  })) as Record<number, BarTiming>;
+  const barTiming = step && savedBars[step.section];
+  const upcomingChords: number[] = [];
+  let previewIndex = currentChordIndex;
+  while (upcomingChords.length < 3) {
+    const following = rehearsalNeighbor(previewIndex, 1, progression.length, loopRange);
+    if (following === undefined || following === currentChordIndex) break;
+    previewIndex = following;
+    const chordSection = progression[following].section;
+    const timing = currentPlaybackMode === "click" ? undefined : savedBars[chordSection];
+    const offset = following - (sections[chordSection]?.start ?? 0);
+    if (timing && timing.starts[offset] === (timing.starts[offset + 1] ?? timing.length)) continue;
+    upcomingChords.push(following);
+  }
+  const timingReady = !song || Boolean(section && progression.slice(section.start, sectionEnd + 1)
+    .every((_, offset) => {
+      const duration = durations?.[section.start + offset] ?? 0;
+      return duration >= 0.5 && duration <= 32 && Number.isInteger(duration * 2);
+    }));
+
+  function startClick(mode: PlaybackMode) {
+    const loop = mode === "section" && loopSection;
+    if ((mode === "song" || mode === "section") && barTiming && section) {
+      const timedSections = mode === "song"
+        ? sections.map(({ start }, index) => ({ start, timing: savedBars[index] }))
+        : [{ start: section.start, timing: barTiming }];
+      const first = timedSections[0].start;
+      let previous = first;
+      setPlaybackMode(mode);
+      setCurrentChordIndex(first);
+      setLockedFingersCount(0);
+      void click.start(practiceBpm, countInBars, (beat, index) => {
+        const { start, timing } = timedSections[index];
+        const next = start + chordAtPracticeBeat(timing.starts, beat);
+        if (next === previous) return;
+        previous = next;
+        setCurrentChordIndex(next);
+        setLockedFingersCount(0);
+      }, { sections: timedSections.map(({ timing }) => clickSection(timing)), loop });
+      return;
+    }
+    if (mode === "section" && !timingReady) {
+      setAutomatic(true);
+      setToolDialog("tempo");
+      return;
+    }
+    setPlaybackMode(mode);
+    const end = song ? sectionEnd : progression.length - 1;
+    const range = loop && section ? { start: section.start, end: sectionEnd }
+      : mode === "queue" ? loopRange : undefined;
+    let index = mode === "section" && section ? section.start : currentChordIndex;
+    function beatsAt(position: number) { return song ? durations?.[position] ?? 1 : beatsPerChord; }
+    let nextBeat = beatsAt(index);
+    if (index !== currentChordIndex) {
+      setCurrentChordIndex(index);
+      setLockedFingersCount(0);
+    }
+    void click.start(practiceBpm, countInBars, (beat) => {
+      if (mode === "click" || beat < nextBeat) return;
+      while (beat >= nextBeat) {
+        const next = rehearsalNeighbor(index, 1, end + 1, range);
+        if (next === undefined) { click.stop(); return; }
+        index = next;
+        nextBeat += beatsAt(index);
+      }
+      setCurrentChordIndex(index);
+      setLockedFingersCount(0);
+    }, barTiming ? { sections: [{ ...clickSection(barTiming), length: undefined }] } : undefined);
+  }
+
+  function toggleClick(mode = currentPlaybackMode) {
+    if (mode === "song" || mode === "section") setLastSongPlayback(mode);
+    if (click.status !== "idle" && playbackMode === mode) {
+      void click.togglePause();
+    } else {
+      click.stop();
+      startClick(mode);
+    }
+  }
+
+  function restartClick() {
+    click.stop();
+    setCurrentChordIndex(song && restartMode !== "song" ? section?.start ?? 0 : 0);
+    setLockedFingersCount(0);
+    if (lastSongPlayback) setPlaybackMode(lastSongPlayback);
+    const playButton = song && restartMode !== "song" ? sectionPlayButtonRef : playButtonRef;
+    playButton.current?.focus();
+  }
+
+  function playbackLabel(mode: PlaybackMode, label: string) {
+    if (playbackMode !== mode || click.status === "idle") return label;
+    return click.status === "playing" ? "Pause" : "Resume";
+  }
+
+  const sectionPlayLabel = playbackLabel("section", "Play Section");
+
+  function tapTempo() {
+    const now = performance.now();
+    const history = now - (tapTimes.at(-1) ?? -Infinity) < 2000 ? [...tapTimes.slice(-4), now] : [now];
+    setTapTimes(history);
+    if (history.length < 2) return;
+    click.stop();
+    setSpeed(100);
+    setBpmText(String(Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(60000 * (history.length - 1) / (now - history[0]))))));
+  }
+
+  const navigateWithKeys = useEffectEvent((event: KeyboardEvent) => {
+    if (draft || toolDialog || document.querySelector("dialog[open]") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable=true]"))) return;
+    if (event.code === "Space" && step && !(event.target instanceof HTMLElement && event.target.closest("button, a, summary, [role=button]"))) {
+      event.preventDefault();
+      if (!event.repeat) toggleClick();
+      return;
+    }
+    const index = event.key === "ArrowLeft" ? previousIndex : event.key === "ArrowRight" ? nextIndex : undefined;
+    if (index !== undefined) {
+      event.preventDefault();
+      selectChord(index);
+    }
+  });
+
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => navigateWithKeys(event);
+    document.addEventListener("keydown", keydown);
+    return () => document.removeEventListener("keydown", keydown);
+  }, []);
+
 
   function resetTrackingFeedback() {
     smoothedCornersRef.current = null;
@@ -590,20 +1130,116 @@ export function RehearsalCamera({ songs, setlist }: {
     setLockedFingersCount(0);
   }
 
+  function saveProfiles(profiles: GuitarCalibration[], selected: string, errorMessage = "This browser couldn’t save the profile. Check your storage settings and try again.") {
+    try {
+      localStorage.setItem(calibrationStorageKey, JSON.stringify({ profiles, selected }));
+    } catch {
+      setCalibrationError(errorMessage);
+      return false;
+    }
+    setCalibrations({ profiles, selected });
+    setCalibrationError("");
+    resetTrackingFeedback();
+    return true;
+  }
+
+  function deleteActiveProfile() {
+    if (!activeCalibration || draft) return;
+    const remaining = calibrations.profiles.filter(({ id }) => id !== activeCalibration.id);
+    if (saveProfiles(remaining, "", "This browser couldn’t delete the profile. Try again.")) setToolDialog("settings");
+  }
+
+  function startCalibration() {
+    if (cameraStatus !== "ready") return;
+    click.stop();
+    setCalibrationError("");
+    setGuitarName("");
+    setSnapshot(null);
+    setDraftFret(calibrationFret);
+    setReviewingSaved(false);
+    setDraft([]);
+    resetTrackingFeedback();
+  }
+
+  function freezeCalibration() {
+    const video = videoRef.current;
+    const reference = smoothedCornersRef.current;
+    const detector = arucoDetectorRef.current;
+    if (!video?.videoWidth || !detector || !reference || detectedMarkerId !== TARGET_MARKER_ID
+      || performance.now() - lastMarkerSeenTimeRef.current > 180) {
+      setCalibrationError("Hold marker #0 steady in view before freezing the frame.");
+      return;
+    }
+    const frame = document.createElement("canvas");
+    frame.width = video.videoWidth;
+    frame.height = video.videoHeight;
+    const context = frame.getContext("2d");
+    if (!context) return;
+    context.drawImage(video, 0, 0);
+    const { x, y, width, height } = markerCrop(reference, frame.width, frame.height);
+    const marker = detector.detect(context.getImageData(x, y, width, height)).find(({ id }) => id === TARGET_MARKER_ID);
+    const corners = marker?.corners.map((point) => ({ x: point.x + x, y: point.y + y }));
+    if (!corners || !quadMapping(corners) || corners.some((point, index) =>
+      Math.hypot(point.x - reference[index].x, point.y - reference[index].y) > Math.max(5, frame.width * 0.008))) {
+      setCalibrationError("The marker moved or blurred. Hold the guitar steady and try again.");
+      return;
+    }
+    setCalibrationError("");
+    setSnapshot({ image: frame.toDataURL("image/jpeg", 0.9), corners, width: frame.width, height: frame.height });
+    setKeyboardCursor(null);
+  }
+
+  function captureAnchor(event: MouseEvent<HTMLButtonElement>) {
+    if (!draft || !snapshot || draft.length >= calibrationSteps.length) return;
+    const surface = previewRef.current;
+    if (!surface) return;
+    const bounds = surface.getBoundingClientRect();
+    const point = event.detail === 0
+      ? keyboardCursor ?? { x: snapshot.width / 2, y: snapshot.height / 2 }
+      : videoPoint(event.clientX - bounds.left - surface.clientLeft, event.clientY - bounds.top - surface.clientTop,
+        surface.clientWidth, surface.clientHeight, snapshot.width, snapshot.height);
+    const anchor = point && quadMapping(snapshot.corners)?.unproject(point);
+    if (!anchor) {
+      setCalibrationError("Select the string on the live camera image.");
+      return;
+    }
+    const next = [...draft, anchor];
+    if (next.length === calibrationSteps.length && !calibratedFretboard(next, calibrationFret)) {
+      setCalibrationError("The points don’t line up with the nut, third fret, and fifth fret. Undo a point or retake the frame.");
+      return;
+    }
+    setCalibrationError("");
+    setDraft(next);
+    if (next.length === calibrationSteps.length) setSnapshot(null);
+  }
+
+  function saveCalibration() {
+    const name = guitarName.trim();
+    if (!draft || marking || !name || !calibratedFretboard(draft, draftFret)) return;
+    const previous = calibrations.profiles.find((profile) => profile.name.toLowerCase() === name.toLowerCase());
+    const profile = { id: previous?.id ?? crypto.randomUUID(), name, anchors: draft, referenceFret: draftFret };
+    if (saveProfiles([...calibrations.profiles.filter(({ id }) => id !== profile.id), profile], profile.id)) {
+      setDraft(null);
+      setSnapshot(null);
+    }
+  }
+
   function startCamera() {
+    setSnapshot(null);
+    if (marking) setDraft([]);
     resetTrackingFeedback();
     setCameraError("");
     setActualFacing(undefined);
     setCameraStatus("starting");
-    if (!cameraEnabled) {
-      setModelStatus("loading");
-      setDetectorReady(false);
-    }
+    setModelStatus("loading");
+    setDetectorReady(false);
     setCameraEnabled(true);
     setCameraAttempt((value) => value + 1);
   }
 
   function stopCamera() {
+    setSnapshot(null);
+    if (marking) setDraft([]);
     resetTrackingFeedback();
     setCameraEnabled(false);
     setCameraStatus("off");
@@ -623,19 +1259,80 @@ export function RehearsalCamera({ songs, setlist }: {
 
   const preferredCamera = cameraFacing === "user" ? "Front Camera Preferred" : "Rear Camera Preferred";
   const activeCamera = actualFacing === "environment" ? "Rear Camera" : actualFacing === "user" ? "Front Camera" : "Camera Active";
-  const markerStatus = isMarkerDetected ? `Marker ${detectedMarkerId} detected`
-    : detectorReady ? "Keep the headstock marker in view"
+  const markerStatus = isMarkerDetected ? "Marker Locked"
+    : detectorReady ? "Marker Out Of View"
       : modelStatus === "error" ? "Marker tracking unavailable" : "Starting tracking…";
+  const pointLabel = calibrationSteps[draft?.length ?? 0];
+  const handStatus = modelStatus === "ready" ? "Hand Tracking Ready"
+    : modelStatus === "error" ? "Hand Tracking Unavailable" : "Loading Hand Tracking";
+
+  const practiceSettings = toolDialog === "tempo" && (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="grid gap-1 text-sm">Base BPM
+          <input type="number" inputMode="numeric" min={MIN_BPM} max={MAX_BPM} className="workspace-input"
+            value={bpmText} onChange={(event) => { click.stop(); setBpmText(event.target.value); }} onBlur={() => setBpmText(String(bpm))} />
+        </label>
+        <label className="grid gap-1 text-sm">Practice Speed
+          <select className="workspace-input" value={speed} onChange={(event) => { click.stop(); setSpeed(Number(event.target.value)); }}>
+            {[50, 60, 70, 75, 80, 90, 100].map((value) => <option key={value} value={value}>{value}%</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="workspace-secondary" onClick={tapTempo}>Tap Tempo</button>
+        {song && step && <button type="button" className="workspace-secondary" onClick={() => { click.stop(); setToolDialog("bars"); }}>Session Bar Timing</button>}
+      </div>
+      <div className="flex flex-wrap gap-3 text-sm">
+        <label className="flex flex-wrap items-center gap-2">Count-In
+          <select className="workspace-input w-auto" value={countInBars} onChange={(event) => { click.stop(); setCountInBars(Number(event.target.value)); }}>
+            <option value={0}>Off</option>
+            {Array.from({ length: 8 }, (_, index) => <option key={index} value={index + 1}>{index + 1} {index === 0 ? "Bar" : "Bars"}</option>)}
+          </select>
+        </label>
+        {song && section && <label className="flex items-center gap-2"><input type="checkbox" checked={loopSection} onChange={(event) => { click.stop(); setPlaybackMode(null); setLoopSection(event.target.checked); }} /> Loop Section</label>}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={automatic} onChange={(event) => { click.stop(); setPlaybackMode(null); setAutomatic(event.target.checked); }} /> Auto Advance</label>
+      </div>
+      {automatic && (barTiming ? (
+        <p className="text-sm text-violet-200">Bar Timing · {barTiming.meter} · {Math.floor(barTiming.length / practiceMeters[barTiming.meter])} bars
+          {barTiming.length % practiceMeters[barTiming.meter] > 0 && ` + ${barTiming.length % practiceMeters[barTiming.meter]} beats`}
+        </p>
+      ) : song && section ? (
+        <div className="space-y-2">
+          <p className="text-sm text-zinc-300">Enter the beats for each chord in {section.label}.</p>
+          <div className="max-h-56 space-y-1 overflow-auto">
+            {progression.slice(section.start, sectionEnd + 1).map(({ symbol }, offset) => {
+              const index = section.start + offset;
+              return <label key={index} className="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-2 py-1 text-sm">
+                <span>{index + 1}. {symbol}</span>
+                <input aria-label={"Beats For Chord " + (index + 1)} type="number" min={0.5} max={32} step={0.5} inputMode="decimal" className="workspace-input w-24" placeholder="Beats" value={durations?.[index] || ""}
+                  onChange={(event) => {
+                    click.stop();
+                    const value = event.currentTarget.valueAsNumber;
+                    setSongBeats((current) => ({ ...current, [song.id]: { ...current[song.id], [index]: value } }));
+                  }} />
+              </label>;
+            })}
+          </div>
+          {!timingReady && <p className="text-xs text-amber-200">Set every chord in this section to 0.5–32 beats in half-beat steps.</p>}
+        </div>
+      ) : <label className="grid gap-1 text-sm">Beats Per Chord
+        <select className="workspace-input" value={beatsPerChord} onChange={(event) => { click.stop(); setBeatsPerChord(Number(event.target.value)); }}>
+          {Array.from({ length: 16 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+        </select>
+      </label>)}
+    </div>
+  );
 
   return (
-    <div className="space-y-4">
-      <header className="workspace-header">
+    <div data-rehearsal-workspace className="space-y-4">
+      <header className={expanded ? "hidden" : "workspace-header"}>
         <div className="min-w-0">
-          <h1 className="break-words">{song?.title ?? "AR Fretboard Demo"}</h1>
-          {setlist && <p>{setlist.gigTitle} · {setlist.name} · Song {songIndex + 1} of {songs.length}</p>}
-          {song && <p>{[song.artist, song.key && `Key ${song.key}`, song.tempo && `${song.tempo} BPM`].filter(Boolean).join(" · ") || "Song Rehearsal"}</p>}
+          <h1 className="break-words">{song?.title ?? "AR Practice"}</h1>
+          {setlist && !chosenSong && !freeMode && <p>{setlist.gigTitle} · {setlist.name} · Song {songIndex + 1} of {songs.length}</p>}
+          {song && <p>{[song.artist, arrangement?.key && `${arrangement.key.label} ${arrangement.key.value}`, (song.tempo ?? song.originalTempo) && `${song.tempo ?? song.originalTempo} BPM`].filter(Boolean).join(" · ") || "Song Rehearsal"}</p>}
         </div>
-        {setlist && songs.length > 1 && (
+        {setlist && !chosenSong && !freeMode && songs.length > 1 && (
           <label className="block w-full space-y-1 text-sm sm:w-64">
             <span>Setlist Song</span>
             <select className="workspace-input" value={songIndex} onChange={(event) => chooseSong(Number(event.target.value))}>
@@ -645,12 +1342,110 @@ export function RehearsalCamera({ songs, setlist }: {
         )}
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,19rem)]">
-        <section className="workspace-panel min-w-0 space-y-3 p-3 sm:p-4" aria-label="Fretboard Practice">
-          <RehearsalTuner compact />
-          <div className="relative isolate aspect-[4/3] max-h-[64dvh] min-h-44 overflow-hidden rounded-xl border border-white/10 bg-[#08080c] sm:aspect-video">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,20%)]">
+        <section ref={practiceRef} data-rehearsal-screen={screenMode} data-calibrating={draft !== null} className="rehearsal-practice workspace-panel flex min-w-0 flex-col gap-3 p-3 sm:p-4" aria-label="Fretboard Practice">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p role="status" title={isMarkerDetected ? `Marker ${detectedMarkerId}` : undefined}
+              className={`flex h-8 w-36 shrink-0 items-center gap-2 rounded-full border border-white/10 px-2.5 text-xs font-medium ${cameraStatus === "ready" && isMarkerDetected ? "text-emerald-300" : "text-zinc-300"}`}>
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
+              <span className="truncate">{cameraStatus === "ready" ? markerStatus : "Camera Preview"}</span>
+            </p>
+            {activeCalibration && !draft && <span title={activeCalibration.name} className="rounded-full border border-violet-400/25 px-2.5 py-1.5 text-xs text-violet-100">Fretboard Profile Active</span>}
+            {cameraStatus === "ready" && <span role="status" className="text-xs text-zinc-300">Camera Ready · {handStatus}</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="workspace-secondary px-3" onClick={() => setToolDialog("settings")}>
+                <Settings aria-hidden="true" className="size-4" /> Setup
+              </button>
+              <button type="button" className="workspace-secondary px-3" disabled={Boolean(draft)} onClick={() => void openSongChooser()}>Choose A Song</button>
+              {expanded && !song && <button type="button" className="workspace-secondary px-3" aria-haspopup="dialog"
+                disabled={Boolean(draft)} onClick={() => setToolDialog("library")}>Chord Library</button>}
+                <RehearsalTuner compact cameraActive={cameraStatus === "ready"} onOpen={click.stop} />
+              {song && <button type="button" className="workspace-secondary px-3" aria-haspopup="dialog" onClick={() => setToolDialog("notes")}>
+                <NotebookPen aria-hidden="true" className="size-4" /> Rehearsal Notes
+              </button>}
+              <button type="button" className="workspace-secondary px-3" onClick={() => void toggleScreen()}>
+                {expanded ? <Minimize aria-hidden="true" className="size-4" /> : <Maximize aria-hidden="true" className="size-4" />}
+                {expanded ? "Exit Full Screen" : "Full Screen"}
+              </button>
+            </div>
+          </div>
+          {showTrackingCheck && !draft && (
+            <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-white/10 px-2.5 py-2 text-xs text-zinc-300">
+              <p>Shaded fret areas · Cyan fingertips · Gold pads</p>
+              <span className="w-56 max-w-full truncate tabular-nums text-zinc-400 sm:text-right">{trackingTiming || "Waiting For Camera"}</span>
+            </div>
+          )}
+          {draft && (
+            <section className="shrink-0 space-y-2 rounded-xl border border-violet-400/30 bg-violet-400/8 p-3 text-sm" aria-label="Guided Calibration">
+              {marking ? (
+                <p role="status">{snapshot ? <><strong>Point {draft.length + 1} of {calibrationSteps.length}</strong> · Tap {pointLabel} on the frozen frame.</>
+                  : "Keep the marker, nut, third fret, and fifth fret in view. Freeze when the strings look sharp."}</p>
+              ) : (
+                <p role="status">Tilt the neck slightly and check that the guides follow the strings.</p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {marking && !snapshot && <button type="button" className="workspace-primary disabled:opacity-50"
+                  disabled={cameraStatus !== "ready" || !isMarkerDetected || detectedMarkerId !== TARGET_MARKER_ID} onClick={freezeCalibration}>Freeze Frame</button>}
+                {!marking && <>
+                  <input aria-label="Guitar Name" placeholder="Guitar name" maxLength={48} className="workspace-input sm:w-52" value={guitarName} onChange={(event) => setGuitarName(event.target.value)} />
+                  <button type="button" className="workspace-primary w-auto" disabled={!guitarName.trim()} onClick={saveCalibration}>Save Guitar Profile</button>
+                </>}
+                <button type="button" className="workspace-secondary" onClick={() => {
+                  setDraft([]); setSnapshot(null); setDraftFret(calibrationFret); setReviewingSaved(false);
+                  setCalibrationError("");
+                }}>Retake</button>
+                {snapshot && <button type="button" className="workspace-secondary" disabled={!draft.length}
+                  onClick={() => {
+                    setDraft(draft.slice(0, -1));
+                    setCalibrationError("");
+                  }}>Undo Point</button>}
+                <button type="button" className="workspace-secondary" onClick={() => {
+                  setSnapshot(null);
+                  setDraft(null);
+                  setCalibrationError("");
+                }}>Cancel</button>
+              </div>
+              {calibrationError && <p role="alert" className="text-amber-200">{calibrationError}</p>}
+            </section>
+          )}
+          <div ref={previewRef} className="rehearsal-viewport relative isolate aspect-[4/3] min-h-56 overflow-hidden rounded-xl border border-white/10 bg-[#08080c] sm:aspect-video">
             <video ref={videoRef} autoPlay playsInline muted aria-label="Guitar Camera Preview" className="absolute inset-0 size-full object-contain" />
             <canvas ref={canvasRef} aria-hidden="true" className={`pointer-events-none absolute inset-0 size-full object-contain ${cameraStatus === "ready" ? "" : "invisible"}`} />
+            {cameraStatus === "ready" && canProjectShape && isMarkerDetected && modelStatus === "ready" && !draft && !handVisible && (
+              <p className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/75 px-2.5 py-1 text-xs text-zinc-100">Fretting Hand Hidden</p>
+            )}
+            {snapshot && marking && cameraStatus === "ready" && (
+              <>
+                {/* Local camera snapshot. It is discarded when calibration ends. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={snapshot.image} alt="Frozen Camera Frame" className="absolute inset-0 size-full object-contain" />
+                <svg aria-hidden="true" viewBox={`0 0 ${snapshot.width} ${snapshot.height}`} className="pointer-events-none absolute inset-0 size-full">
+                  {(draft ?? []).map((anchor, index) => {
+                    const point = quadMapping(snapshot.corners)?.project(anchor.x, anchor.y);
+                    return point && <circle key={index} cx={point.x} cy={point.y} r={7} fill="#c4b5fd" stroke="#31224f" strokeWidth={2} />;
+                  })}
+                </svg>
+                {keyboardCursor && <svg aria-hidden="true" viewBox={`0 0 ${snapshot.width} ${snapshot.height}`} className="pointer-events-none absolute inset-0 size-full">
+                  <circle cx={keyboardCursor.x} cy={keyboardCursor.y} r={8} fill="none" stroke="#22d3ee" strokeWidth={2} />
+                </svg>}
+                <button type="button" aria-label={`Mark ${pointLabel}. Use arrow keys to move the cursor and Enter to mark.`}
+                  className="absolute inset-0 touch-manipulation cursor-crosshair" onClick={captureAnchor}
+                  onFocus={() => setKeyboardCursor((point) => point ?? { x: snapshot.width / 2, y: snapshot.height / 2 })}
+                  onKeyDown={(event) => {
+                    const shift = event.shiftKey ? 12 : 2;
+                    const x = event.key === "ArrowLeft" ? -shift : event.key === "ArrowRight" ? shift : 0;
+                    const y = event.key === "ArrowUp" ? -shift : event.key === "ArrowDown" ? shift : 0;
+                    if (!x && !y) return;
+                    event.preventDefault();
+                    setKeyboardCursor((point) => ({
+                      x: Math.max(0, Math.min(snapshot.width, (point?.x ?? snapshot.width / 2) + x)),
+                      y: Math.max(0, Math.min(snapshot.height, (point?.y ?? snapshot.height / 2) + y)),
+                    }));
+                  }} />
+              </>
+            )}
             {cameraStatus !== "ready" && (
               <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-[#101017] p-3 text-center">
                 <div className="max-w-sm space-y-2">
@@ -666,127 +1461,318 @@ export function RehearsalCamera({ songs, setlist }: {
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p role="status" className={`text-sm ${isMarkerDetected ? "text-emerald-300" : "text-zinc-300"}`}>{cameraStatus === "ready" ? markerStatus : preferredCamera}</p>
-              {cameraStatus === "ready" && <p className="text-xs text-zinc-400">{activeCamera}</p>}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" aria-label="Switch Front And Rear Camera" className="workspace-secondary px-3" onClick={switchCamera}>
-                <RefreshCw aria-hidden="true" className="size-4" /> Switch Camera
-              </button>
-              {cameraEnabled && <button type="button" className="workspace-secondary px-3" onClick={stopCamera}>Turn Off</button>}
-            </div>
-          </div>
           {cameraStatus === "ready" && modelStatus === "error" && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/8 p-3 text-sm text-amber-100">
               <p role="status">Tracking could not fully start. Check your connection and retry.</p>
               <button type="button" className="workspace-secondary" onClick={retryTracking}>Retry Tracking</button>
             </div>
           )}
+          {!draft && !step && song && (
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-(--gig-stroke) pt-3">
+              <p className="text-sm text-zinc-300">No playable chords are saved for this song.</p>
+              <Link href={`/dashboard/repertoire?chart=${encodeURIComponent(song.id)}`} className="workspace-secondary">Add Chord Chart</Link>
+            </div>
+          )}
+          {!draft && step && <section className="shrink-0 border-t border-(--gig-stroke) pt-2" aria-label="Playback">
+            <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap px-1 py-1">
+              <div className="flex shrink-0 items-center gap-2 text-sm text-zinc-300">
+                <p className="hidden text-zinc-400 xl:block"><span className="text-xs">Previous</span><strong className="block">{previousIndex === undefined ? "—" : progression[previousIndex].symbol}</strong></p>
+                <p><span className="text-xs">Current Chord</span><strong className="block text-lg text-violet-100">{currentChordKey}</strong>
+                  {song && (currentChordKey === "N.C." ? <span className="text-xs">No Chord</span>
+                    : !currentChord ? <span className="text-xs text-amber-200">{standardTuning ? "Shape Unavailable" : "Shape Unavailable For This Tuning"}</span>
+                      : capo > 0 && !canProjectShape ? <span className="text-xs text-amber-200">Calibrate In Setup</span> : null)}
+                </p>
+                {(song || queueMode) && <div className="min-w-12 border-l border-(--gig-stroke) pl-2">
+                  <span className="text-xs">Up Next</span>
+                  <ol className="flex items-baseline gap-1.5">
+                    {upcomingChords.map((index, position) => (
+                      <li key={index} className={position === 0 ? "text-lg font-bold text-zinc-100" : "text-xs font-semibold text-zinc-400"}>
+                        {progression[index].symbol}
+                      </li>
+                    ))}
+                    {!upcomingChords.length && <li className="text-lg" aria-label="End Of Progression">—</li>}
+                  </ol>
+                </div>}
+                {song && capo > 0 && <p className="border-l border-(--gig-stroke) pl-2 text-xs text-violet-200">Capo {capo}</p>}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button type="button" aria-label="Previous Chord" disabled={previousIndex === undefined || previousIndex === currentChordIndex} className="workspace-secondary w-11 px-0 disabled:opacity-40" onClick={() => previousIndex !== undefined && selectChord(previousIndex)}><SkipBack aria-hidden="true" className="size-5" /></button>
+                {(song || automatic) && <button type="button" className="workspace-secondary w-11 px-0" onClick={restartClick}
+                  aria-label={restartLabel} title={restartLabel}>
+                  <RotateCcw aria-hidden="true" className="size-4" />
+                </button>}
+                <button type="button" aria-label="Next Chord" disabled={nextIndex === undefined || nextIndex === currentChordIndex} className="workspace-primary w-11 px-0 sm:w-11 disabled:opacity-40" onClick={() => nextIndex !== undefined && selectChord(nextIndex)}><SkipForward aria-hidden="true" className="size-5" /></button>
+              </div>
+              {song ? (
+                <div className="flex min-w-min items-center gap-1.5 text-xs text-zinc-300">
+                  {sections.length > 1 ? (
+                    <select aria-label="Jump To Section" title={section?.label} className="workspace-input w-36 min-w-24 truncate px-2" value={step.section}
+                      onChange={(event) => selectChord(sections[Number(event.target.value)].start)}>
+                      {sections.map(({ label }, index) => <option key={index} value={index}>{label}</option>)}
+                    </select>
+                  ) : <span className="min-w-12 truncate">{sections[0]?.label}</span>}
+                  <span className="shrink-0 tabular-nums">{currentChordIndex + 1} / {progression.length}</span>
+                </div>
+              ) : queueMode && <span className="text-xs text-zinc-300">Queue {currentChordIndex + 1} / {progression.length}</span>}
+
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                {song && section && <button ref={sectionPlayButtonRef} type="button" className="workspace-secondary gap-1.5 px-2.5" onClick={() => toggleClick("section")}
+                  aria-label={sectionPlayLabel === "Play Section" ? sectionPlayLabel : `${sectionPlayLabel} Section`}
+                  aria-keyshortcuts="Space" title={`${sectionPlayLabel} · ${section.label}`}>
+                  {playbackMode === "section" && click.status === "playing" ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
+                  {sectionPlayLabel}
+                </button>}
+                {mainPlaybackMode !== "section" && <button ref={playButtonRef} type="button" className="workspace-secondary gap-1.5 px-2.5" onClick={() => toggleClick(mainPlaybackMode)}
+                  aria-keyshortcuts="Space" title="Play or Pause (Space)">
+                  {playbackMode === mainPlaybackMode && click.status === "playing" ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
+                  {playbackLabel(mainPlaybackMode, mainPlaybackMode === "song" ? "Play Whole Song" : mainPlaybackMode === "queue" ? "Start Timed Practice" : "Start Click")}
+                </button>}
+                <button type="button" className="workspace-secondary px-2.5" onClick={() => { click.stop(); setToolDialog("tempo"); }}>
+                  {song ? "Song Timing" : "Practice Settings"}
+                  <span className="text-xs tabular-nums text-zinc-300">{practiceBpm} BPM</span>
+                </button>
+                {song && <button type="button" className={"workspace-secondary px-3 " + (expanded ? "" : "lg:hidden")} onClick={() => setToolDialog("chart")}>Chart</button>}
+                {click.beat && <span aria-live="off" className="rounded-md bg-violet-400/15 px-1.5 py-1 text-center text-xs tabular-nums text-violet-100">
+                  {click.beat.countIn ? `Count-In ${click.beat.bar}/${countInBars} · Beat ${click.beat.index}`
+                    : currentPlaybackMode !== "click" && barTiming ? `Bar ${click.beat.bar} · Beat ${click.beat.index}` : `Beat ${click.beat.index}`}
+                </span>}
+              </div>
+            </div>
+            {click.error && <p role="alert" className="w-full text-xs text-amber-200">{click.error}</p>}
+          </section>}
+          {toolDialog === "tempo" && (!song || !step) && <WorkspaceDialog title="Practice Settings" busy={false} onDismiss={() => setToolDialog(null)}>
+            {practiceSettings}
+            <button type="button" className="workspace-primary mt-4" onClick={() => setToolDialog(null)}>Done</button>
+          </WorkspaceDialog>}
+          {toolDialog === "bars" && song && step && <WorkspaceDialog title="Bar Timing" busy={false} wide onDismiss={() => setToolDialog("tempo")}>
+            <BarTimingEditor sections={practiceSections} selected={step.section} saved={savedBars} onSave={(index, timing) => {
+              setSongBars((current) => ({ ...current, [song.id]: { ...current[song.id], [index]: timing } }));
+              selectChord(sections[index].start);
+              setPlaybackMode("section");
+              setAutomatic(true);
+              setToolDialog("tempo");
+            }} />
+          </WorkspaceDialog>}
+          {toolDialog === "tempo" && song && step && (
+            <SongTimingDialog key={song.id} song={{ ...song, practiceTiming: savedSongTiming }} chart={rawChart} playingChart={chart} section={step.section}
+              practiceSettings={practiceSettings} showPracticeSettings={automatic && !barTiming && !timingReady}
+              onDismiss={() => setToolDialog(null)} onSaved={(timing) => {
+                setSavedSongTimings((current) => ({ ...current, [song.id]: timing }));
+                setSongBars((current) => {
+                  const next = { ...current };
+                  delete next[song.id];
+                  return next;
+                });
+                setAutomatic(true);
+                setPlaybackMode(null);
+                setToolDialog(null);
+              }} />
+          )}
+          {toolDialog === "chart" && <WorkspaceDialog title="Chord Chart" busy={false} wide onDismiss={() => setToolDialog(null)}>
+            <PracticeChart chart={chart} current={currentChordIndex} onSelect={(index) => { selectChord(index); setToolDialog(null); }} />
+          </WorkspaceDialog>}
+          {toolDialog === "notes" && song && <WorkspaceDialog title="Rehearsal Notes" busy={false} wide onDismiss={() => setToolDialog(null)}>
+            <p className="mb-4 break-words text-sm font-medium text-violet-200">{song.title}</p>
+            <SongRehearsalDetails song={song} />
+          </WorkspaceDialog>}
+          {toolDialog === "songs" && <WorkspaceDialog title="Choose A Song" busy={false} wide onDismiss={() => setToolDialog(null)}>
+            <PracticeSongPicker songs={library} error={libraryError} onRetry={() => void openSongChooser()} onSelect={(item) => {
+              setChosenSong(item); setFreeMode(false); resetPractice(songTempo(item)); setToolDialog(null);
+            }} />
+          </WorkspaceDialog>}
+          {toolDialog === "library" && <WorkspaceDialog title="Chord Library" busy={false} wide onDismiss={() => setToolDialog(null)}>
+            <PracticeLibrary initialShape={(!song && freeEntries[currentChordIndex]) || freeChord} queue={queue} onQueueChange={(entries) => {
+              setQueue(entries);
+              if (queueMode) { resetPractice(100); if (!entries.length) setQueueMode(false); }
+            }} onPractice={practiceShape} onRunQueue={() => {
+              setFreeMode(true); setQueueMode(true); resetPractice(100); setToolDialog(null);
+            }} />
+          </WorkspaceDialog>}
+          {toolDialog === "settings" && (
+            <WorkspaceDialog title="Camera Setup And Calibration" busy={false} wide onDismiss={() => setToolDialog(null)}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0 space-y-3">
+                  <p className="text-xs text-zinc-400">{cameraStatus === "ready" ? activeCamera : preferredCamera}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" aria-label="Switch Front And Rear Camera" className="workspace-secondary px-3" onClick={switchCamera}>
+                      <RefreshCw aria-hidden="true" className="size-4" /> Switch Camera
+                    </button>
+                    {cameraEnabled && <button type="button" className="workspace-secondary px-3" onClick={stopCamera}>Turn Off</button>}
+                  </div>
+                  <button type="button" className="workspace-secondary w-full" onClick={() => setToolDialog("marker")}>
+                    <Printer aria-hidden="true" className="size-4" /> Get The ArUco Marker
+                  </button>
+                  <div className="space-y-2 rounded-xl border border-(--gig-stroke) p-3">
+                    <label className="block space-y-1 text-sm">
+                      <span>Guitar Profile</span>
+                      <select className="workspace-input" value={calibrations.selected} disabled={draft !== null || calibrations.profiles.length === 0}
+                        onChange={(event) => saveProfiles(calibrations.profiles, event.target.value)}>
+                        <option value="">Basic Overlay</option>
+                        {calibrations.profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                      </select>
+                    </label>
+                    <p className="text-xs leading-relaxed text-zinc-400">{cameraStatus === "ready"
+                      ? "Keep marker #0 attached in the same spot whenever you use this guitar profile."
+                      : "Start the camera to calibrate your guitar."}</p>
+                    <button type="button" className="workspace-secondary w-full" disabled={cameraStatus !== "ready" || draft !== null} onClick={() => {
+                      setToolDialog(null);
+                      startCalibration();
+                    }}>Calibrate Guitar</button>
+                    {activeCalibration && (
+                      <button type="button" className="workspace-secondary w-full" disabled={cameraStatus !== "ready" || draft !== null} onClick={() => {
+                        setToolDialog(null);
+                        click.stop();
+                        setGuitarName(activeCalibration.name);
+                        setCalibrationError("");
+                        setDraftFret(activeCalibration.referenceFret ?? 3);
+                        setReviewingSaved(true);
+                        setDraft(activeCalibration.anchors);
+                      }}>Check Alignment</button>
+                    )}
+                    {activeCalibration && <button type="button" className="workspace-secondary w-full text-red-200 hover:border-red-400/40"
+                      disabled={draft !== null} onClick={() => { setCalibrationError(""); setToolDialog("delete-profile"); }}>
+                      <Trash2 aria-hidden="true" className="size-4" /> Delete Profile
+                    </button>}
+                    {!draft && calibrationError && <p role="alert" className="text-xs text-amber-200">{calibrationError}</p>}
+                  </div>
+                </div>
+                <div className="min-w-0 space-y-3">
+                  <label className="block space-y-1 text-sm">
+                    <span>Playing Hand</span>
+                    <select className="workspace-input" value={isRightHandedPlayer ? "right" : "left"} onChange={(event) => {
+                      frettingLandmarksRef.current = null;
+                      setLockedFingersCount(0);
+                      setIsRightHandedPlayer(event.target.value === "right");
+                    }}>
+                      <option value="right">Right-handed</option>
+                      <option value="left">Left-handed</option>
+                    </select>
+                  </label>
+                  {!activeCalibration && <details className="rounded-xl border border-(--gig-stroke) p-3">
+                  <summary className="cursor-pointer text-sm font-medium">Fine-Tune Basic Overlay</summary>
+                  <div className="mt-2 space-y-2">{[
+                    { label: "Marker-To-Nut Distance", value: nutOffsetRatio, min: 0, max: 80, set: setNutOffsetRatio },
+                    { label: "Fret Spacing", value: fretSpacingRatio, min: 80, max: 180, set: setFretSpacingRatio },
+                    { label: "Neck Width", value: neckWidthRatio, min: 100, max: 220, set: setNeckWidthRatio },
+                  ].map(({ label, value, min, max, set }) => (
+                    <label key={label} className="block text-sm">
+                      <span className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums text-zinc-300">{Math.round(value * 100)}%</span></span>
+                      <input type="range" min={min} max={max} value={Math.round(value * 100)} onChange={(event) => set(Number(event.target.value) / 100)} className="h-8 w-full accent-violet-300" />
+                    </label>
+                  ))}
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" aria-pressed={invertNeckDirection} className="workspace-secondary" onClick={() => setInvertNeckDirection((value) => !value)}>Flip Neck</button>
+                    <button type="button" className="workspace-secondary" onClick={() => {
+                      setNutOffsetRatio(0.35);
+                      setFretSpacingRatio(1.20);
+                      setNeckWidthRatio(1.65);
+                      setInvertNeckDirection(false);
+                    }}>Reset</button>
+                  </div>
+                  </div>
+                  </details>}
+                  <button type="button" className="workspace-secondary w-full" aria-pressed={showTrackingCheck}
+                    onClick={() => {
+                      setShowTrackingCheck(!showTrackingCheck);
+                      setToolDialog(null);
+                    }}>
+                    {showTrackingCheck ? "Hide Tracking Check" : "Show Tracking Check"}
+                  </button>
+                  <p className="text-xs text-zinc-400">F1 index · F2 middle · F3 ring · F4 pinky</p>
+                </div>
+              </div>
+            </WorkspaceDialog>
+          )}
+          {toolDialog === "delete-profile" && activeCalibration && (
+            <WorkspaceDialog title="Delete Guitar Profile?" busy={false} onDismiss={() => setToolDialog("settings")}>
+              <p className="text-sm text-zinc-300">Remove <strong className="break-words text-zinc-100">{activeCalibration.name}</strong> from this browser and switch to Basic Overlay?</p>
+              {calibrationError && <p role="alert" className="mt-3 text-sm text-red-200">{calibrationError}</p>}
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <button type="button" className="workspace-secondary" onClick={() => { setCalibrationError(""); setToolDialog("settings"); }}>Cancel</button>
+                <button type="button" className="workspace-secondary border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/25" onClick={deleteActiveProfile}>Delete Guitar Profile</button>
+              </div>
+            </WorkspaceDialog>
+          )}
+          {toolDialog === "marker" && (
+            <WorkspaceDialog title="ArUco Marker #0" busy={false} onDismiss={() => setToolDialog("settings")}>
+              <div className="space-y-4">
+                <p className="text-sm text-zinc-300">Print at actual size (100%). Place the marker flat on the front of the headstock, just above the nut.</p>
+                <div className="mx-auto w-fit rounded-xl bg-white p-5">
+                  <div role="img" aria-label="Printable ArUco Marker Number Zero" className="rehearsal-print-marker size-37 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: markerSVG }} />
+                </div>
+                <p className="text-sm text-zinc-300">Print size: 25 × 25 mm.</p>
+                <button type="button" onClick={() => window.print()} className="workspace-primary">
+                  <Printer aria-hidden="true" className="size-4" /> Print Marker
+                </button>
+              </div>
+            </WorkspaceDialog>
+          )}
+          {expanded && <ul aria-label="Finger Colors" className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300">
+            {fingerColors.map(({ number, label, color }) => <li key={number} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2.5 rounded-full" style={{ backgroundColor: color }} /> F{number} · {label}
+            </li>)}
+            <li className="text-emerald-300">Green · Visually Aligned</li>
+            <li>Gray · Tracking Uncertain</li>
+          </ul>}
         </section>
 
-        <aside className="space-y-3" aria-label="Rehearsal Setup">
-          {song && (
-            <details key={song.id} className="workspace-panel group p-4" open={Boolean(song.chordChart || song.rehearsalNotes)}>
-              <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded font-semibold">
-                Rehearsal Notes <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="mt-3 border-t border-white/10 pt-3"><SongRehearsalDetails song={song} /></div>
-            </details>
-          )}
-          <section className="workspace-panel space-y-3 p-4">
-            <h2 className="font-semibold">{customProgression ? "Song Chords" : "Demo Chords"}</h2>
-            {song && !customProgression && <p className="text-sm text-zinc-400">This song has no saved chord progression for the overlay. The chords below are for practice.</p>}
-            <div className="flex flex-wrap gap-1.5" aria-label="Chord Progression">
-              {progression.map((chord, index) => (
-                <button key={index} type="button" aria-pressed={index === currentChordIndex} aria-label={`Select chord ${index + 1}: ${chord}`}
-                  onClick={() => setCurrentChordIndex(index)}
+        <aside className={expanded ? "hidden" : "flex min-w-0 flex-col gap-3 lg:self-stretch"} aria-label="Rehearsal Setup">
+          <section className="workspace-panel space-y-2 p-3">
+            <h2 className="font-semibold">{song ? "Song Chords" : queueMode ? "Practice Queue" : "Free Practice"}</h2>
+            {!song && queueMode && <div className="flex max-h-40 flex-wrap gap-1.5 overflow-auto" aria-label="Chord Progression">
+              {progression.map(({ symbol }, index) => (
+                <button key={index} type="button" aria-pressed={index === currentChordIndex} aria-label={`Select chord ${index + 1}: ${symbol}`}
+                  onClick={() => selectChord(index)}
                   className={`min-h-11 min-w-11 rounded-lg border px-2 text-sm font-semibold ${index === currentChordIndex ? "border-violet-300/40 bg-violet-400/15 text-violet-100" : "border-white/10 text-zinc-300 hover:bg-white/5"}`}>
-                  {chord}
+                  {symbol}
                 </button>
               ))}
-            </div>
-            <p className="text-sm text-zinc-300"><strong className="block text-zinc-100">{currentChord.name}</strong>{currentChord.description}</p>
-            {cameraStatus === "ready" && isMarkerDetected && modelStatus === "ready" && lockedFingersCount > 0 && (
-              <p className="text-sm text-emerald-300">{lockedFingersCount} fret {lockedFingersCount === 1 ? "target" : "targets"} matched</p>
+            </div>}
+            {song && arrangement?.writtenKey && step && <p className="text-sm text-violet-200">{arrangement.writtenKey} Shapes{capo > 0 && ` · Capo ${capo}`}</p>}
+            {song?.tuning && step && <p className="text-sm text-zinc-300">Tuning · {song.tuning}</p>}
+            {song && arrangement?.preview && arrangement.preview.status !== "ready" && step && (
+              <p className="text-sm text-amber-200">Showing the chart as written{arrangement.chartSoundingKey ? ` (sounds in ${arrangement.chartSoundingKey})` : ""}.</p>
             )}
+            {currentChord && <p className="text-sm text-zinc-300"><strong className="block text-zinc-100">{currentChord.name}</strong>{currentChord.description}</p>}
+            {!song && currentChord && <ShapeDiagram shape={currentChord} />}
+            {song && !step && <p className="text-sm text-zinc-400">Save a chart in Repertoire to rehearse this song.</p>}
+            {canProjectShape && <p className={`truncate text-sm tabular-nums ${lockedFingersCount ? "text-emerald-300" : "text-zinc-400"}`}>
+              {lockedFingersCount ? `${lockedFingersCount} ${lockedFingersCount === 1 ? "Target" : "Targets"} Visually Aligned`
+                : cameraStatus !== "ready" ? "Camera Is Off" : isMarkerDetected ? handVisible ? "Find The Fret" : "Fretting Hand Hidden" : "Marker Out Of View"}
+            </p>}
           </section>
-          <details className="workspace-panel group p-4">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded font-semibold">
-              Camera Setup And Calibration <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
-              <button type="button" className="workspace-secondary w-full" onClick={() => setShowPrintModal(true)}>
-                <Printer aria-hidden="true" className="size-4" /> Get The ArUco Marker
-              </button>
-              <label className="block space-y-1 text-sm">
-                <span>Playing Hand</span>
-                <select className="workspace-input" value={isRightHandedPlayer ? "right" : "left"} onChange={(event) => {
-                  frettingLandmarksRef.current = null;
-                  setLockedFingersCount(0);
-                  setIsRightHandedPlayer(event.target.value === "right");
-                }}>
-                  <option value="right">Right-handed</option>
-                  <option value="left">Left-handed</option>
-                </select>
-              </label>
-              {[
-                { label: "Marker-To-Nut Distance", value: nutOffsetRatio, min: 0, max: 80, set: setNutOffsetRatio },
-                { label: "Fret Spacing", value: fretSpacingRatio, min: 80, max: 180, set: setFretSpacingRatio },
-                { label: "Neck Width", value: neckWidthRatio, min: 100, max: 220, set: setNeckWidthRatio },
-              ].map(({ label, value, min, max, set }) => (
-                <label key={label} className="block text-sm">
-                  <span className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums text-zinc-300">{Math.round(value * 100)}%</span></span>
-                  <input type="range" min={min} max={max} value={Math.round(value * 100)} onChange={(event) => set(Number(event.target.value) / 100)} className="h-8 w-full accent-violet-300" />
-                </label>
+          {!song && <PracticeLibraryOverview current={!queueMode ? currentChordKey : undefined} queueLength={queue.length}
+            disabled={Boolean(draft)} onPractice={practiceShape} onExpand={() => setToolDialog("library")} />}
+          <section className="workspace-panel space-y-2 p-3" aria-label="Finger Colors">
+            <h2 className="text-sm font-semibold">Finger Colors</h2>
+            <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs text-zinc-300">
+              {fingerColors.map(({ number, label, color }) => (
+                <li key={number} className="flex items-center gap-2">
+                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                  F{number} · {label}
+                </li>
               ))}
-              <div className="flex flex-wrap gap-2">
-                <button type="button" aria-pressed={invertNeckDirection} className="workspace-secondary" onClick={() => setInvertNeckDirection((value) => !value)}>Flip Neck</button>
-                <button type="button" className="workspace-secondary" onClick={() => {
-                  setNutOffsetRatio(0.35);
-                  setFretSpacingRatio(1.20);
-                  setNeckWidthRatio(1.65);
-                  setInvertNeckDirection(false);
-                }}>Reset</button>
-              </div>
-              <p className="text-xs text-zinc-400">F1 index · F2 middle · F3 ring · F4 pinky</p>
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: matchColor }} />
+                Visually Aligned
+              </li>
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-zinc-400" />
+                Uncertain
+              </li>
+            </ul>
+          </section>
+          {song && step && <section className="workspace-panel hidden flex-1 flex-col gap-2 p-3 lg:flex">
+            <div className="flex shrink-0 items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Chord Chart</h2>
+              <button type="button" className="min-h-9 rounded-md px-2 text-xs font-medium text-violet-200 hover:bg-white/5"
+                onClick={() => setToolDialog("chart")} aria-label="Expand Chord Chart">Expand</button>
             </div>
-          </details>
+            <PracticeChart chart={chart} current={currentChordIndex} onSelect={selectChord} fill />
+          </section>}
         </aside>
       </div>
 
-      <section className="workspace-panel sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4" aria-label="Playback">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous Chord" className="workspace-icon-button border border-white/10" onClick={() => moveChord(-1)}><SkipBack aria-hidden="true" className="size-5" /></button>
-          <button type="button" className="workspace-primary w-auto" onClick={() => setIsPlaying((value) => !value)}>
-            {isPlaying ? <Pause aria-hidden="true" className="size-5" /> : <Play aria-hidden="true" className="size-5" />}
-            {isPlaying ? "Pause" : "Play"}
-          </button>
-          <button type="button" aria-label="Next Chord" className="workspace-icon-button border border-white/10" onClick={() => moveChord(1)}><SkipForward aria-hidden="true" className="size-5" /></button>
-        </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="number" inputMode="numeric" aria-label="Playback Tempo In BPM" min={MIN_BPM} max={MAX_BPM}
-            value={bpmText} onChange={(event) => setBpmText(event.target.value)} onBlur={() => setBpmText(String(bpm))}
-            className="workspace-input w-20" />
-          BPM
-        </label>
-      </section>
-
-      {showPrintModal && (
-        <WorkspaceDialog title="ArUco Marker #0" busy={false} onDismiss={() => setShowPrintModal(false)}>
-          <div className="space-y-4">
-            <p className="text-sm text-zinc-300">Print at actual size (100%). Place the marker flat on the front of the headstock, just above the nut.</p>
-            <div className="mx-auto w-fit rounded-xl bg-white p-5">
-              <div role="img" aria-label="Printable ArUco Marker Number Zero" className="rehearsal-print-marker size-37 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: markerSVG }} />
-            </div>
-            <p className="text-sm text-zinc-300">Print size: 25 × 25 mm.</p>
-            <button type="button" onClick={() => window.print()} className="workspace-primary">
-              <Printer aria-hidden="true" className="size-4" /> Print Marker
-            </button>
-          </div>
-        </WorkspaceDialog>
-      )}
     </div>
   );
 }

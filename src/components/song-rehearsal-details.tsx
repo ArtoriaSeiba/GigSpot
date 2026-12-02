@@ -1,4 +1,4 @@
-import { chartPreview, formatRecordingDuration, shiftSongKey, type SongRehearsal } from "@/lib/song-rehearsal";
+import { chartForPlaying, chartPreview, formatRecordingDuration, type SongRehearsal } from "@/lib/song-rehearsal";
 
 export function ChartPreview({ chart, from, to }: { chart: string; from?: string | null; to?: string | null }) {
   const { status, text } = chartPreview(chart, from, to);
@@ -28,7 +28,7 @@ export function ChartText({ text }: { text: string }) {
 
 export function SongRehearsalDetails({ song }: { song: SongRehearsal }) {
   const recording = [song.recordingAlbum, song.recordingYear, formatRecordingDuration(song.recordingDuration)].filter(Boolean).join(" · ");
-  const soundingKey = shiftSongKey(song.chartKey, song.capo ?? 0);
+  const { writtenKey, chartSoundingKey, preview, key } = chartForPlaying(song);
   const settings = [
     ["Band Key", song.key],
     ["Band Tempo", song.tempo && `${song.tempo} BPM`],
@@ -61,12 +61,12 @@ export function SongRehearsalDetails({ song }: { song: SongRehearsal }) {
           {Boolean(song.capo) && (
             <details className="space-y-2">
               <summary className="cursor-pointer text-sm text-violet-200">Show Guitar Shapes With Capo {song.capo}</summary>
-              {song.chartKey && <p className="text-xs text-zinc-400">{song.chartKey} shapes sound in {soundingKey} with this capo.</p>}
-              <ChartPreview chart={song.chordChart} from={song.chartKey} to={song.chartKey} />
+              {writtenKey && <p className="text-xs text-zinc-400">{writtenKey} shapes{preview?.status === "ready" && key ? ` sound in ${key.value}` : chartSoundingKey ? ` sound in ${chartSoundingKey}` : ""} with this capo.</p>}
+              <ChartPreview chart={song.chordChart} from={song.chartKey} to={writtenKey} />
             </details>
           )}
           {Boolean(song.capo) && <p className="text-xs text-zinc-400">Band Preview (Concert Pitch)</p>}
-          <ChartPreview chart={song.chordChart} from={song.chartKey} to={song.key || soundingKey} />
+          <ChartPreview chart={song.chordChart} from={song.chartKey} to={key?.value} />
         </section>
       )}
       {song.rehearsalNotes && (

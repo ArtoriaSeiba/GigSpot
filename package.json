@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/prepare-onnx-runtime.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/prepare-onnx-runtime.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1183.0",
     "@hookform/resolvers": "^5.4.0",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@next-auth/prisma-adapter": "^1.0.7",
@@ -20,16 +23,17 @@
     "framer-motion": "^12.42.1",
     "js-aruco2": "^2.0.0",
     "lucide-react": "^1.22.0",
-    "next": "16.2.9",
-    "next-auth": "^4.24.14",
-    "nodemailer": "^7.0.13",
+    "next": "16.5.0",
+    "next-auth": "^4.24.15",
+    "nodemailer": "^10.6.3",
     "onnxruntime-web": "1.31.1",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-hook-form": "^7.80.0",
     "react-hot-toast": "^2.6.0",
-    "resend": "^6.17.1",
-    "zod": "^4.4.3"
+    "resend": "^6.41.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -40,11 +44,19 @@
     "@types/react-dom": "^19",
     "@types/uuid": "^10.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.2.9",
+    "eslint-config-next": "16.5.0",
     "prisma": "^5.22.0",
     "tailwindcss": "^4"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "overrides": {
+    "next-auth": {
+      "nodemailer": "$nodemailer"
+    }
   }
 }

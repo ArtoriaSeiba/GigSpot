@@ -1,11 +1,12 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { googleCredentials } from "@/lib/auth-config";
 import { getInviteStatus, isBandLinkToken, type BandLinkPreview, type InviteStatus } from "@/lib/band-link-invites";
 import { notifyBandMembers } from "@/lib/notifications";
 
-const prisma = new PrismaClient();
 const headers = { "Cache-Control": "no-store" };
 
 function preview(value: BandLinkPreview) {
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
     if (member) return preview({ status: "already-member", signedIn, bandName: invite.band.name });
   }
 
-  return preview(status === "pending" ? { status, signedIn, bandName: invite.band.name } : { status, signedIn });
+  return preview(status === "pending" ? { status, signedIn, bandName: invite.band.name, googleEnabled: Boolean(googleCredentials()) } : { status, signedIn });
 }
 
 export async function POST(request: Request) {

@@ -1,168 +1,131 @@
-import { NextResponse } from "next/server";
+import { compare } from "bcrypt";
 import { getServerSession } from "next-auth";
+import { cookies } from "next/headers";
+import { after, NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
 import { getBandContext } from "@/lib/band-context";
-import fs from "fs";
-import path from "path";
-
-const prisma = new PrismaClient();
+import { discardImage, readUploadForm, saveImage, UploadError } from "@/lib/object-storage";
+import { prisma } from "@/lib/prisma";
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const member = await getBandContext(userId, true);
+  if (!member) return NextResponse.json({ error: "Forbidden - Admins only" }, { status: 403 });
+  const bandId = member.bandId;
 
-  // Require ADMIN role to edit band profile
-  const bandMember = await getBandContext(session.user.id, true);
-  if (!bandMember) return NextResponse.json({ error: "Forbidden - Admins only" }, { status: 403 });
-
+  let logoUrl: string | undefined;
+  let coverUrl: string | undefined;
   try {
-    const formData = await req.formData();
-    const name = formData.get("name") as string;
-    const description = formData.get("description") as string;
-    const location = formData.get("location") as string;
-    const genres = formData.get("genres") as string;
-    const instagram = formData.get("instagram") as string;
-    const spotify = formData.get("spotify") as string;
-    const youtube = formData.get("youtube") as string;
-    const website = formData.get("website") as string;
-
-    const logoFile = formData.get("logoFile") as File;
-    const coverFile = formData.get("coverFile") as File;
-
-    const uploadDir = path.join(process.cwd(), "public/uploads");
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    const form = await readUploadForm(req);
+    const fields = { name: 191, description: 16_000, location: 191, genres: 191, instagram: 191, spotify: 191, youtube: 191, website: 191 } as const;
+    const data: Partial<Record<keyof typeof fields, string>> = {};
+    for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+      const value = form.get(key);
+      if (value === null && key !== "name") continue;
+      if (typeof value !== "string" || value.length > fields[key] || (key === "name" && !value.trim())) {
+        return NextResponse.json({ error: "Check the band profile fields and try again." }, { status: 400 });
+      }
+      data[key] = value.trim();
     }
 
-    let logoUrl = undefined;
-    if (logoFile && logoFile.size > 0) {
-      const ext = path.extname(logoFile.name) || ".jpg";
-      const fileName = `band_${bandMember.bandId}_logo_${Date.now()}${ext}`;
-      const filePath = path.join(uploadDir, fileName);
-      const buffer = Buffer.from(await logoFile.arrayBuffer());
-      fs.writeFileSync(filePath, buffer);
-      logoUrl = `/uploads/${fileName}`;
-    }
-
-    let coverUrl = undefined;
-    if (coverFile && coverFile.size > 0) {
-      const ext = path.extname(coverFile.name) || ".jpg";
-      const fileName = `band_${bandMember.bandId}_cover_${Date.now()}${ext}`;
-      const filePath = path.join(uploadDir, fileName);
-      const buffer = Buffer.from(await coverFile.arrayBuffer());
-      fs.writeFileSync(filePath, buffer);
-      coverUrl = `/uploads/${fileName}`;
-    }
-
-    const removeLogo = formData.get("removeLogo") === "true";
-    const removeCover = formData.get("removeCover") === "true";
-
-    const updateData: any = {
-      name,
-      description,
-      location,
-      genres,
-      instagram,
-      spotify,
-      youtube,
-      website
-    };
-    if (logoUrl) updateData.logoUrl = logoUrl;
-    else if (removeLogo) updateData.logoUrl = null;
-
-    if (coverUrl) updateData.coverUrl = coverUrl;
-    else if (removeCover) updateData.coverUrl = null;
-
-    const updatedBand = await prisma.band.update({
-      where: { id: bandMember.bandId },
-      data: updateData
+    logoUrl = await saveImage(form.get("logoFile"), "band", bandId, 512);
+    coverUrl = await saveImage(form.get("coverFile"), "band", bandId, 1600);
+    const logo = logoUrl ?? (form.get("removeLogo") === "true" ? null : undefined);
+    const cover = coverUrl ?? (form.get("removeCover") === "true" ? null : undefined);
+    const { band, previous } = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM Band WHERE id = ${bandId} FOR UPDATE`;
+      const previous = await tx.band.findUniqueOrThrow({ where: { id: bandId }, select: { logoUrl: true, coverUrl: true } });
+      const band = await tx.band.update({
+        where: { id: bandId, members: { some: { userId, bandRole: "ADMIN" } } },
+        data: { ...data, logoUrl: logo, coverUrl: cover },
+      });
+      return { band, previous };
     });
 
-    return NextResponse.json(updatedBand);
+    await Promise.all([
+      logo !== undefined && discardImage(previous.logoUrl, "band", bandId),
+      cover !== undefined && discardImage(previous.coverUrl, "band", bandId),
+    ]);
+    return NextResponse.json(band);
   } catch (error) {
-    console.error("Failed to update band profile:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    await Promise.all([discardImage(logoUrl, "band", bandId), discardImage(coverUrl, "band", bandId)]);
+    if (error instanceof UploadError) return NextResponse.json({ error: error.message }, { status: error.status });
+    console.error("Failed to update band profile", error);
+    return NextResponse.json({ error: "Could not save the band profile." }, { status: 500 });
   }
 }
-
-import { compare } from "bcrypt";
-import { cookies } from "next/headers";
 
 export async function DELETE(req: Request) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const bandMember = await getBandContext(session.user.id, true);
-  if (!bandMember) return NextResponse.json({ error: "Forbidden - Admins only" }, { status: 403 });
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const member = await getBandContext(userId, true);
+  if (!member) return NextResponse.json({ error: "Forbidden - Admins only" }, { status: 403 });
+  const bandId = member.bandId;
+  const body = await req.json().catch(() => null);
 
   try {
-    const { password } = await req.json();
-    if (!password) {
-      return NextResponse.json({ error: "Password is required to disband the band" }, { status: 400 });
-    }
-
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id }
+      where: { id: userId },
+      select: { password: true, accounts: { where: { provider: "google" }, select: { id: true }, take: 1 } },
     });
-
-    if (!user || !user.password) {
-      return NextResponse.json({ error: "Account error, cannot verify password" }, { status: 400 });
+    if (body?.bandId && body.bandId !== bandId) return NextResponse.json({ error: "Switch back to the band you want to disband." }, { status: 409 });
+    if (user?.password) {
+      if (typeof body?.password !== "string" || !body.password) {
+        return NextResponse.json({ error: "Enter your password to disband the band." }, { status: 400 });
+      }
+      if (!await compare(body.password, user.password)) return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
+    } else if (!user?.accounts.length || body?.bandId !== bandId || body?.confirmation !== member.band.name) {
+      return NextResponse.json({ error: "Type the current band name to confirm." }, { status: 400 });
     }
 
-    const isPasswordValid = await compare(password, user.password);
-    if (!isPasswordValid) {
-      return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
-    }
-
-    // Get all members before deleting
-    const members = await prisma.bandMember.findMany({
-      where: { bandId: bandMember.bandId }
-    });
-
-    const bandName = bandMember.band.name;
-
-    // Delete the band. Cascade delete will handle related records.
-    await prisma.band.delete({
-      where: { id: bandMember.bandId }
-    });
-
-    // Notify members
-    const notifications = members
-      .filter(m => m.userId !== session.user.id) // Optionally don't notify the admin who deleted it
-      .map(m => ({
-        userId: m.userId,
-        title: "Band Disbanded",
-        message: `The band "${bandName}" has been disbanded by an admin.`
-      }));
-    
-    if (notifications.length > 0) {
-      await prisma.notification.createMany({
-        data: notifications
+    const band = await prisma.$transaction(async (tx) => {
+      const members = await tx.bandMember.findMany({
+        where: { bandId, userId: { not: userId } },
+        select: { userId: true },
       });
-    }
+      const band = await tx.band.delete({
+        where: {
+          id: bandId, name: member.band.name,
+          members: { some: { userId, bandRole: "ADMIN" } },
+        },
+        select: { name: true, logoUrl: true, coverUrl: true },
+      });
+      if (members.length) {
+        await tx.notification.createMany({
+          data: members.map(({ userId: recipient }) => ({
+            userId: recipient,
+            title: "Band Disbanded",
+            message: 'The band "' + band.name + '" has been disbanded by an admin.',
+          })),
+        });
+      }
+      return band;
+    });
 
-    // Clear the active band cookie so they aren't stuck on a deleted band
-    const cookieStore = await cookies();
-    cookieStore.delete("activeBandId");
-
+    const jar = await cookies();
+    jar.delete("activeBandId");
+    after(async () => {
+      await Promise.all([discardImage(band.logoUrl, "band", bandId), discardImage(band.coverUrl, "band", bandId)]);
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Failed to delete band:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    console.error("Failed to delete band", error);
+    return NextResponse.json({ error: "Could not disband the band." }, { status: 500 });
   }
 }
 
-export async function GET(req: Request) {
+export async function GET() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const member = await getBandContext(userId);
+  if (!member) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const user = member.bandRole === "ADMIN" ? await prisma.user.findUnique({
+    where: { id: userId }, select: { password: true },
+  }) : null;
 
-  const bandMember = await getBandContext(session.user.id);
-  if (!bandMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const band = await prisma.band.findUnique({
-    where: { id: bandMember.bandId }
-  });
-
-  return NextResponse.json({ band, role: bandMember.bandRole });
+  return NextResponse.json({ band: member.band, role: member.bandRole, requiresPassword: Boolean(user?.password) });
 }

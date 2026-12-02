@@ -2,10 +2,12 @@ import { getServerSession } from "next-auth";
 import { decode } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { appOrigin } from "@/lib/auth-config";
 import { calendarCallbackPath, calendarStateCookie, findGoogleAccount, hasCalendarScope, requestGoogleTokens, saveCalendarTokens } from "@/lib/google-calendar";
 
 export async function GET(request: NextRequest) {
-  const base = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
+  const base = appOrigin();
+  if (!base) return NextResponse.json({ error: "Google Calendar connection is unavailable." }, { status: 503 });
   const gigs = new URL("/dashboard/gigs", base);
 
   function finish(status: string) {

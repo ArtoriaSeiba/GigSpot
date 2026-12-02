@@ -1,145 +1,135 @@
-import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getServerSession } from "next-auth";
+import { NextResponse } from "next/server";
+import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
 import { getBandContext } from "@/lib/band-context";
+import { prisma } from "@/lib/prisma";
 import { taskAssigneeIds, toTitleCase } from "@/lib/utils";
 
-const prisma = new PrismaClient();
+const taskIdSchema = z.string().min(1).max(191);
+const taskFields = z.object({
+  taskId: taskIdSchema.optional(),
+  title: z.string().trim().min(1).max(191),
+  assignedTo: z.string().max(191).nullish(),
+  dueDate: z.union([z.iso.date(), z.literal("")]).nullish(),
+});
+const statusUpdate = z.object({
+  taskId: taskIdSchema,
+  status: z.enum(["PENDING", "IN_PROGRESS", "COMPLETED"]),
+});
+const notFound = () => NextResponse.json({ error: "Task not found" }, { status: 404 });
 
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const bandMember = await getBandContext(session.user.id);
-  if (!bandMember) return NextResponse.json({ error: "No band found" }, { status: 404 });
+  const member = await getBandContext(session.user.id);
+  if (!member) return NextResponse.json({ error: "No band found" }, { status: 404 });
 
   const tasks = await prisma.task.findMany({
-    where: { bandId: bandMember.bandId },
+    where: { bandId: member.bandId },
     orderBy: { createdAt: "desc" },
   });
-
   return NextResponse.json(tasks);
 }
 
-export async function POST(req: Request) {
+async function saveTask(req: Request, edit: boolean) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const bandMember = await getBandContext(session.user.id, true);
-
-  if (!bandMember) {
-    return NextResponse.json({ error: "Forbidden: Only admins can create tasks" }, { status: 403 });
+  const member = await getBandContext(session.user.id, true);
+  if (!member) return NextResponse.json({ error: "Only band admins can save tasks." }, { status: 403 });
+  const parsed = taskFields.safeParse(await req.json().catch(() => null));
+  if (!parsed.success || (edit && !parsed.data.taskId)) {
+    return NextResponse.json({ error: "Check the task title, due date, and assignees." }, { status: 400 });
   }
+  const { taskId, title, dueDate, assignedTo } = parsed.data;
+  const bandId = member.bandId;
+  const where = { id: taskId, bandId };
 
   try {
-    const { title, assignedTo, dueDate } = await req.json();
+    const existing = edit ? await prisma.task.findUnique({ where, select: { assignedTo: true } }) : null;
+    if (edit && !existing) return notFound();
+    const assignees = [...new Set(taskAssigneeIds(assignedTo))];
+    const previous = new Set(taskAssigneeIds(existing?.assignedTo));
+    const added = assignees.filter((id) => !previous.has(id));
+    if (added.length) {
+      const matches = await prisma.bandMember.findMany({
+        where: { bandId, userId: { in: added } },
+        select: { userId: true },
+      });
+      const memberIds = new Set(matches.map(({ userId }) => userId));
+      if (added.some((id) => !memberIds.has(id))) {
+        return NextResponse.json({ error: "Choose assignees from this band." }, { status: 400 });
+      }
+    }
 
-    const task = await prisma.task.create({
-      data: {
-        title: toTitleCase(title),
-        assignedTo: assignedTo, // Stores comma separated user IDs
-        dueDate: dueDate ? new Date(dueDate) : null,
-        bandId: bandMember.bandId,
-      },
-    });
-
-    return NextResponse.json(task, { status: 201 });
-  } catch (error: any) {
-    console.error("Task error", error);
-    return NextResponse.json({ error: "Failed to create task: " + (error.message || error) }, { status: 500 });
+    const data = { title: toTitleCase(title), assignedTo: assignees.join(",") || null, dueDate: dueDate ? new Date(dueDate) : null };
+    const task = edit
+      ? await prisma.task.update({ where, data })
+      : await prisma.task.create({ data: { ...data, bandId } });
+    return NextResponse.json(task, { status: edit ? 200 : 201 });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return notFound();
+    console.error("Task save failed", error);
+    return NextResponse.json({ error: "Could not save the task." }, { status: 500 });
   }
+}
+
+export function POST(req: Request) {
+  return saveTask(req, false);
+}
+
+export function PUT(req: Request) {
+  return saveTask(req, true);
 }
 
 export async function PATCH(req: Request) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const member = await getBandContext(userId);
+  if (!member) return NextResponse.json({ error: "No band found" }, { status: 404 });
+  const parsed = statusUpdate.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Choose a valid task status." }, { status: 400 });
 
-  const bandMember = await getBandContext(session.user.id);
-  if (!bandMember) return NextResponse.json({ error: "No band found" }, { status: 404 });
-
+  const { taskId, status } = parsed.data;
+  const where = { id: taskId, bandId: member.bandId };
   try {
-    const { taskId, status } = await req.json();
-
-    // Verify task belongs to band
-    const existingTask = await prisma.task.findUnique({
-      where: { id: taskId }
-    });
-
-    if (!existingTask || existingTask.bandId !== bandMember.bandId) {
-       return NextResponse.json({ error: "Task not found" }, { status: 404 });
+    const existing = await prisma.task.findUnique({ where, select: { assignedTo: true } });
+    if (!existing) return notFound();
+    const isAdmin = member.bandRole === "ADMIN";
+    if (!isAdmin && !taskAssigneeIds(existing.assignedTo).includes(userId)) {
+      return NextResponse.json({ error: "Only admins and assigned members can update task progress." }, { status: 403 });
     }
 
-    const isAssigned = taskAssigneeIds(existingTask.assignedTo).includes(session.user.id);
-    if (bandMember.bandRole !== "ADMIN" && !isAssigned) {
-       return NextResponse.json({ error: "Forbidden: Only admins and assigned members can update task progress" }, { status: 403 });
-    }
-
-    const updatedTask = await prisma.task.update({
-      where: { id: taskId },
-      data: { status }
+    const task = await prisma.task.update({
+      where: isAdmin ? where : { ...where, assignedTo: existing.assignedTo },
+      data: { status },
     });
-
-    return NextResponse.json(updatedTask);
+    return NextResponse.json(task);
   } catch (error) {
-    console.error("Task update error", error);
-    return NextResponse.json({ error: "Failed to update task" }, { status: 500 });
-  }
-}
-
-export async function PUT(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const bandMember = await getBandContext(session.user.id, true);
-  if (!bandMember) return NextResponse.json({ error: "Forbidden: Only admins can edit tasks" }, { status: 403 });
-
-  try {
-    const { taskId, title, assignedTo, dueDate } = await req.json();
-
-    const existingTask = await prisma.task.findUnique({ where: { id: taskId } });
-    if (!existingTask || existingTask.bandId !== bandMember.bandId) {
-       return NextResponse.json({ error: "Task not found" }, { status: 404 });
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return NextResponse.json({ error: "Task changed. Refresh and try again." }, { status: 409 });
     }
-
-    const updatedTask = await prisma.task.update({
-      where: { id: taskId },
-      data: {
-        title: toTitleCase(title),
-        assignedTo: assignedTo,
-        dueDate: dueDate ? new Date(dueDate) : null,
-      }
-    });
-
-    return NextResponse.json(updatedTask);
-  } catch (error: any) {
-    console.error("Task edit error", error);
-    return NextResponse.json({ error: "Failed to edit task: " + (error.message || error) }, { status: 500 });
+    console.error("Task status update failed", error);
+    return NextResponse.json({ error: "Could not update task status." }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const bandMember = await getBandContext(session.user.id, true);
-  if (!bandMember) return NextResponse.json({ error: "Forbidden: Only admins can delete tasks" }, { status: 403 });
+  const member = await getBandContext(session.user.id, true);
+  if (!member) return NextResponse.json({ error: "Only band admins can delete tasks." }, { status: 403 });
+  const body = await req.json().catch(() => null);
+  const taskId = taskIdSchema.safeParse(body?.taskId);
+  if (!taskId.success) return NextResponse.json({ error: "Choose a task to delete." }, { status: 400 });
 
   try {
-    const { taskId } = await req.json();
-
-    const existingTask = await prisma.task.findUnique({ where: { id: taskId } });
-    if (!existingTask || existingTask.bandId !== bandMember.bandId) {
-       return NextResponse.json({ error: "Task not found" }, { status: 404 });
-    }
-
-    await prisma.task.delete({
-      where: { id: taskId }
-    });
-
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("Task delete error", error);
-    return NextResponse.json({ error: "Failed to delete task: " + (error.message || error) }, { status: 500 });
+    const { count } = await prisma.task.deleteMany({ where: { id: taskId.data, bandId: member.bandId } });
+    return count ? NextResponse.json({ success: true }) : notFound();
+  } catch (error) {
+    console.error("Task delete failed", error);
+    return NextResponse.json({ error: "Could not delete the task." }, { status: 500 });
   }
 }

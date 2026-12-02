@@ -93,8 +93,8 @@ function formatBtcChordSymbol(rawChord: string): string {
   return `${root}${qualityMap[quality] ?? ""}`;
 }
 
-export async function detectLocalJamJamCharts(file: File): Promise<ImportedChordChart[]> {
-  const segments: ChordSegment[] = await detectChordsFromFile(file);
+export async function detectLocalJamJamCharts(file: File, model: File | null): Promise<ImportedChordChart[]> {
+  const segments: ChordSegment[] = await detectChordsFromFile(file, model);
 
   // Filter out tiny <0.35s detection blips and map BTC labels to standard chord symbols
   const cleanedChords = segments

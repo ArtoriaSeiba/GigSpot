@@ -18,6 +18,7 @@ export default function RepertoirePage() {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Song | null>();
+  const [focusChart, setFocusChart] = useState(false);
   const [viewing, setViewing] = useState<Song>();
   const [deleting, setDeleting] = useState<Song>();
   const [isSaving, setIsSaving] = useState(false);
@@ -35,7 +36,18 @@ export default function RepertoirePage() {
           return;
         }
         const songs = await workspaceRequest<Song[]>("/api/songs", "Could not load songs.", options);
-        if (!controller.signal.aborted) setLibrary({ status: "ready", songs, isAdmin: band.role === "ADMIN" });
+        if (controller.signal.aborted) return;
+        const isAdmin = band.role === "ADMIN";
+        setLibrary({ status: "ready", songs, isAdmin });
+        const chartId = new URLSearchParams(window.location.search).get("chart");
+        const chartSong = songs.find(({ id }) => id === chartId);
+        if (chartSong && isAdmin) {
+          setFormError("");
+          setFocusChart(true);
+          setEditing(chartSong);
+        } else if (chartSong) {
+          setViewing(chartSong);
+        }
       } catch {
         if (!controller.signal.aborted) setLibrary({ status: "error" });
       }
@@ -51,6 +63,7 @@ export default function RepertoirePage() {
 
   function openEditor(song: Song | null) {
     setFormError("");
+    setFocusChart(false);
     setEditing(song);
   }
 
@@ -179,7 +192,7 @@ export default function RepertoirePage() {
 
       {editing !== undefined && (
         <WorkspaceDialog title={editing ? "Edit Song" : "Add Song"} busy={isSaving} wide onDismiss={() => setEditing(undefined)}>
-          <SongEditor song={editing} busy={isSaving} error={formError} onSave={(draft) => void saveSong(draft)} onCancel={() => setEditing(undefined)} />
+          <SongEditor song={editing} focusChart={focusChart} busy={isSaving} error={formError} onSave={(draft) => void saveSong(draft)} onCancel={() => setEditing(undefined)} />
         </WorkspaceDialog>
       )}
 
@@ -204,6 +217,7 @@ export default function RepertoirePage() {
               </>
             )}
           </div>
+          {!isAdmin && !viewing.chordChart?.trim() && <p className="mb-3 text-sm text-zinc-300">Ask a band admin to add a chord chart for this song.</p>}
           <SongRehearsalDetails song={viewing} />
         </WorkspaceDialog>
       )}

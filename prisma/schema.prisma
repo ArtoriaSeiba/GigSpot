@@ -22,6 +22,8 @@ model User {
   image         String?      @db.LongText
   coverImage    String?      @db.LongText
   password      String?
+  passwordChangedAt DateTime?
+  passwordResetRequestedAt DateTime?
   role          Role         @default(MUSICIAN)
   availability  String?      @db.Text
   phone         String?
@@ -130,6 +132,7 @@ model Gig {
 
   @@index([bandId])
   @@index([date])
+  @@index([bandId, date])
 }
 
 model Setlist {
@@ -157,6 +160,7 @@ model Song {
   chartKey      String?
   chordChart    String?       @db.Text
   rehearsalNotes String?     @db.Text
+  practiceTiming Json?
   tuning        String?
   capo          Int?
   recordingAlbum String?
@@ -171,6 +175,7 @@ model Song {
   setlists      SetlistSong[]
 
   @@index([bandId])
+  @@index([bandId, title])
 }
 
 model SetlistSong {
@@ -185,6 +190,7 @@ model SetlistSong {
   @@unique([setlistId, songId])
   @@index([setlistId])
   @@index([songId])
+  @@index([setlistId, order])
 }
 
 model Gear {
@@ -237,6 +243,7 @@ model FinanceTransaction {
   type        String   // "INCOME" or "EXPENSE"
   amount      Float
   description String
+  gigPaymentId String? @unique
   date        DateTime @default(now())
   bandId      String
   createdAt   DateTime @default(now())

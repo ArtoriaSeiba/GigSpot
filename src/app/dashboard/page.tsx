@@ -10,6 +10,7 @@ import { switchActiveBand } from "@/lib/switch-active-band";
 const OPEN_TASKS_PAGE_SIZE = 5;
 type Overview = {
   hasBand: boolean;
+  activeBandId?: string;
   bands: { id: string; name: string; role: string; memberCount: number }[];
   nextGigs: { id: string; bandId: string; title: string; date: string; venue: string; band: { name: string } }[];
   recentTasks: { id: string; title: string; status: string; assignedName: string | null }[];
@@ -32,16 +33,11 @@ export default function OverviewDashboard() {
 
     async function loadOverview() {
       try {
-        const [response, roleResponse] = await Promise.all([
-          fetch("/api/dashboard/overview", options),
-          fetch("/api/band/role", options),
-        ]);
+        const response = await fetch("/api/dashboard/overview?summary=1", options);
         if (!response.ok) throw new Error("Overview request failed");
         const data: Overview = await response.json();
-        if (data.hasBand && !roleResponse.ok) throw new Error("Band request failed");
-        const activeBand = roleResponse.ok ? await roleResponse.json() as { bandId?: string } : {};
         if (!controller.signal.aborted) {
-          setOverview({ status: "ready", data, activeBandId: activeBand.bandId });
+          setOverview({ status: "ready", data, activeBandId: data.activeBandId });
         }
       } catch {
         if (!controller.signal.aborted) setOverview({ status: "error" });

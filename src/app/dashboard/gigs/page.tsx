@@ -1,12 +1,14 @@
 "use client";
 
-import { Loader2, Plus, Calendar, MapPin, Clock, MoreVertical, Edit2, Trash2, ArrowRight, CalendarPlus, X, MessageCircle, ArrowLeft } from "lucide-react";
+import { Loader2, MapPin, Clock, Edit2, Trash2, ArrowRight, CalendarPlus, X, MessageCircle, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import { buildWhatsAppUrl, formatGigCallSheet } from "@/lib/utils";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
+import { formatGigLoadIn, gigDateKey, gigIcs } from "@/lib/gig-calendar";
+import { type BandRole, workspaceRequest } from "@/lib/workspace-requests";
 
 const calendarFeedback: Record<string, string> = {
   connected: "Google Calendar connected. Select Sync To Calendar again to finish.",
@@ -31,12 +33,6 @@ type Gig = {
       song: { title: string; key: string | null; tempo: number | null };
     }[];
   }[];
-};
-
-type Invite = {
-  id: string;
-  band: { name: string };
-  role: string;
 };
 
 function PastGigSummary({ gig, showYear = false }: { gig: Gig; showYear?: boolean }) {
@@ -157,8 +153,9 @@ function PastGigArchive({ gigs, isAdmin, onEdit, onDelete, onMarkPaid }: {
 
 export default function DashboardPage() {
   const [gigs, setGigs] = useState<Gig[]>([]);
-  const [myInvites, setMyInvites] = useState<Invite[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [showPastArchive, setShowPastArchive] = useState(false);
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -181,8 +178,8 @@ export default function DashboardPage() {
     if (gig) {
       setEditingGig(gig);
       setTitle(gig.title);
-      setDate(gig.date.split('T')[0]);
-      setLoadInTime(gig.loadInTime ? new Date(gig.loadInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : "");
+      setDate(gigDateKey(gig.date));
+      setLoadInTime(gig.loadInTime ? formatGigLoadIn(gig.loadInTime) : "");
       setVenue(gig.venue);
       setNotes(gig.notes || "");
       setIncome(gig.income ? gig.income.toString() : "");
@@ -199,34 +196,32 @@ export default function DashboardPage() {
     setIsModalOpen(true);
   };
 
-  const fetchGigs = async () => {
-    try {
-      const roleRes = await fetch("/api/band/role");
-      if (roleRes.ok) {
-        const { role } = await roleRes.json();
-        setBandRole(role);
-      }
-      
-      const res = await fetch("/api/gigs");
-      if (res.ok) {
-        const data = await res.json();
-        setGigs(Array.isArray(data) ? data : []);
-      } else {
-        setGigs([]);
-      }
-      const invitesRes = await fetch("/api/invites");
-      if (invitesRes.ok) {
-        setMyInvites(await invitesRes.json());
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  function refreshGigs() {
+    setLoadError(false);
+    setIsLoading(true);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   useEffect(() => {
-    fetchGigs();
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    Promise.all([
+      workspaceRequest<Gig[]>("/api/gigs", "Could not load gigs.", options),
+      workspaceRequest<BandRole>("/api/band/role", "Could not load band role.", options),
+    ]).then(([data, membership]) => {
+      if (!controller.signal.aborted) {
+        setGigs(data);
+        setBandRole(membership.role);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setLoadError(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setIsLoading(false);
+    });
+    return () => controller.abort();
+  }, [loadAttempt]);
+
+  useEffect(() => {
     const url = new URL(window.location.href);
     const status = url.searchParams.get("calendar");
     if (status && Object.hasOwn(calendarFeedback, status)) {
@@ -236,21 +231,6 @@ export default function DashboardPage() {
       window.history.replaceState(null, "", url);
     }
   }, []);
-
-  const handleInviteResponse = async (inviteId: string, action: 'accept' | 'decline') => {
-    try {
-      const res = await fetch("/api/invites", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inviteId, action })
-      });
-      if (res.ok) {
-        fetchGigs(); // Refresh everything, since they might have joined a band
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
 
   const handleCreateGig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -271,7 +251,7 @@ export default function DashboardPage() {
       if (res.ok) {
         const createdOrUpdated = await res.json();
         setIsModalOpen(false);
-        fetchGigs();
+        refreshGigs();
         if (editingGig) {
           toast.success("Gig updated!");
         } else {
@@ -300,7 +280,7 @@ export default function DashboardPage() {
         toast.error(errMsg);
         setError(errMsg);
       }
-    } catch (e) {
+    } catch {
       toast.error("Failed to submit. Check your connection.");
       setError("Failed to submit. Check your connection.");
     } finally {
@@ -318,7 +298,7 @@ export default function DashboardPage() {
       });
       if (res.ok) {
         toast.success("Gig deleted");
-        fetchGigs();
+        refreshGigs();
       } else {
         let errMsg = "Failed to delete gig";
         try { const d = await res.json(); errMsg = d.error || errMsg; } catch {}
@@ -337,14 +317,15 @@ export default function DashboardPage() {
       const res = await fetch("/api/calendar/sync-all", { method: "POST" });
       const data = await res.json();
       if (res.ok) {
-        toast.success(data.message, { id: toastId });
+        if (data.failed) toast.error(data.message, { id: toastId });
+        else toast.success(data.message, { id: toastId });
       } else if (data.code === "CALENDAR_CONNECTION_REQUIRED" || data.code === "ACCOUNT_NOT_LINKED") {
         toast.dismiss(toastId);
         setCalendarPrompt(data.code === "CALENDAR_CONNECTION_REQUIRED" ? "connect" : "sign-in");
       } else {
         toast.error(data.error || "Failed to sync gigs", { id: toastId });
       }
-    } catch (e) {
+    } catch {
       toast.error("Network error while syncing", { id: toastId });
     } finally {
       setIsSyncingAll(false);
@@ -360,7 +341,7 @@ export default function DashboardPage() {
       });
       if (res.ok) {
         toast.success("Payment recorded!", { id: toastId });
-        fetchGigs();
+        refreshGigs();
       } else {
         const data = await res.json();
         toast.error(data.error || "Failed", { id: toastId });
@@ -383,42 +364,22 @@ export default function DashboardPage() {
       if (res.ok) {
         toast.success("Added to Google Calendar!", { id: toastId });
         if (data.eventUrl) {
-          window.open(data.eventUrl, "_blank");
+          window.open(data.eventUrl, "_blank", "noopener,noreferrer");
         }
         return;
       }
 
       if (data.code === "ACCOUNT_NOT_LINKED") {
-        toast.error("Not linked to Google. Downloading .ics instead...", { id: toastId });
-        
-        // Fallback to .ics download
-        const gigDate = new Date(gig.date);
-        const startDate = gigDate.toISOString().replace(/-|:|\.\d+/g, "");
-        const gigEnd = new Date(gigDate.getTime() + 4 * 60 * 60 * 1000); 
-        const endDate = gigEnd.toISOString().replace(/-|:|\.\d+/g, "");
-        
-        const icsContent = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//GigSpot//Band Management//EN
-BEGIN:VEVENT
-UID:${gig.id}@gigspot.app
-DTSTAMP:${startDate}
-DTSTART:${startDate}
-DTEND:${endDate}
-SUMMARY:${gig.title}
-LOCATION:${gig.venue}
-DESCRIPTION:Load in: ${gig.loadInTime ? new Date(gig.loadInTime).toLocaleTimeString() : 'N/A'}\\nNotes: ${gig.notes || 'None'}
-END:VEVENT
-END:VCALENDAR`;
-
-        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+        const blob = new Blob([gigIcs(gig)], { type: "text/calendar;charset=utf-8" });
         const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
+        const link = document.createElement("a");
         link.href = url;
-        link.download = `${gig.title.replace(/\s+/g, "_")}.ics`;
+        link.download = gig.title.replace(/[^\p{L}\p{N}._-]+/gu, "_") + ".ics";
         document.body.appendChild(link);
         link.click();
-        document.body.removeChild(link);
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast.success("Downloaded a calendar file.", { id: toastId });
       } else if (data.code === "CALENDAR_CONNECTION_REQUIRED") {
         toast.dismiss(toastId);
         setCalendarPrompt("connect");
@@ -431,7 +392,7 @@ END:VCALENDAR`;
     }
   };
 
-  const today = new Date().setHours(0, 0, 0, 0);
+  const today = +new Date(gigDateKey(new Date()));
   const upcomingGigs = gigs.filter((gig) => new Date(gig.date).getTime() >= today);
   const pastGigs = gigs.filter((gig) => new Date(gig.date).getTime() < today)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime() || a.id.localeCompare(b.id));
@@ -456,7 +417,12 @@ END:VCALENDAR`;
         )}
       </header>
 
-      {isLoading ? (
+      {loadError ? (
+        <div className="workspace-panel">
+          <p role="alert">Could not load gigs.</p>
+          <button type="button" className="workspace-secondary mt-3" onClick={refreshGigs}>Try Again</button>
+        </div>
+      ) : isLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start mt-8 animate-pulse">
           <div className="lg:col-span-2 space-y-6">
             {/* Hero Gig Skeleton */}
@@ -536,7 +502,7 @@ END:VCALENDAR`;
                       </div>
                       <p className="text-lg font-medium text-white">
                         {new Date(nextGig.date).toLocaleDateString()}
-                        {nextGig.loadInTime && ` • ${new Date(nextGig.loadInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+                        {nextGig.loadInTime && ` • ${formatGigLoadIn(nextGig.loadInTime)}`}
                       </p>
                     </div>
                   </div>

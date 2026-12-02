@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../src/lib/prisma';
 import fs from 'fs';
 import path from 'path';
-
-const prisma = new PrismaClient();
 
 async function main() {
   const seedFile = path.join(__dirname, 'seed-data-full.json');
@@ -15,7 +13,7 @@ async function main() {
   const rawData = fs.readFileSync(seedFile, 'utf-8');
   const data = JSON.parse(rawData);
 
-  console.log('Seeding full database into remote Aiven...');
+  console.log('Importing the synthetic demo fixtures...');
 
   for (const item of data.users) await prisma.user.upsert({ where: { id: item.id }, update: {}, create: item });
   for (const item of data.accounts) await prisma.account.upsert({ where: { id: item.id }, update: {}, create: item });

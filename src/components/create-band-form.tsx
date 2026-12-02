@@ -31,9 +31,9 @@ export function CreateBandForm({ onCancel }: { onCancel?: () => void }) {
         toast.error(data.error || "Failed to create band");
         setError(data.error || "Failed to create band");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Network error");
-      setError(err.message || "Network error");
+    } catch {
+      toast.error("Could not connect. Try again.");
+      setError("Could not connect. Try again.");
     } finally {
       setIsSubmitting(false);
     }

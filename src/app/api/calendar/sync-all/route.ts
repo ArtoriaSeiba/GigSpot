@@ -1,104 +1,64 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
 import { getBandContext } from "@/lib/band-context";
-import { calendarRequest } from "@/lib/google-calendar";
-
-const prisma = new PrismaClient();
+import { gigDateKey } from "@/lib/gig-calendar";
+import { openCalendar } from "@/lib/google-calendar";
+import { CalendarConnectionError, calendarGigSelect, forEachCalendarBatch, syncGigToGoogle } from "@/lib/google-gig-sync";
+import { prisma } from "@/lib/prisma";
 
 export async function POST() {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const userId = session?.user?.id;
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const member = await getBandContext(userId);
+    if (!member) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const gigs = await prisma.gig.findMany({
+      where: { bandId: member.bandId, date: { gte: new Date(gigDateKey(new Date())) } },
+      select: calendarGigSelect(userId),
+      orderBy: { date: "asc" },
+    });
+    if (!gigs.length) return NextResponse.json({ success: true, message: "No upcoming gigs to sync." });
+
+    const calendar = await openCalendar(userId);
+    if (!calendar.request) {
+      return NextResponse.json({ error: "Connect Google Calendar to continue.", code: calendar.code }, { status: 409 });
     }
 
-    const bandMember = await getBandContext(session.user.id);
-    if (!bandMember) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    // Fetch all upcoming gigs for the band
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const upcomingGigs = await prisma.gig.findMany({
-      where: {
-        bandId: bandMember.bandId,
-        date: { gte: today }
-      },
-      include: {
-        gigSyncs: {
-          where: { userId: session.user.id }
-        }
+    const request = calendar.request;
+    let synced = 0;
+    let connectionError: CalendarConnectionError | undefined;
+    const failures: string[] = [];
+    await forEachCalendarBatch(gigs, async (gig) => {
+      if (connectionError) return;
+      try {
+        await syncGigToGoogle(userId, gig, request);
+        synced++;
+      } catch (error) {
+        failures.push(gig.title);
+        if (error instanceof CalendarConnectionError) connectionError = error;
+        else console.error("Google Calendar gig sync failed", error);
       }
     });
 
-    // Filter out gigs that have already been synced by this user
-    const unsyncedGigs = upcomingGigs.filter(gig => gig.gigSyncs.length === 0);
-
-    if (unsyncedGigs.length === 0) {
-      return NextResponse.json({ success: true, message: "All upcoming gigs are already synced." });
+    if (connectionError) {
+      return NextResponse.json({ error: connectionError.message, code: connectionError.code, synced }, { status: 409 });
+    }
+    if (failures.length && !synced) {
+      return NextResponse.json({ error: "Could not sync upcoming gigs. Try again.", details: failures }, { status: 502 });
     }
 
-    let syncedCount = 0;
-    const errors = [];
-
-    for (const gig of unsyncedGigs) {
-      const gigDate = new Date(gig.date);
-      const endDate = new Date(gigDate.getTime() + 4 * 60 * 60 * 1000); // 4 hours
-
-      const event = {
-        summary: gig.title,
-        location: gig.venue,
-        description: `Load in: ${gig.loadInTime ? new Date(gig.loadInTime).toLocaleTimeString() : 'N/A'}\nNotes: ${gig.notes || 'None'}`,
-        start: { dateTime: gigDate.toISOString() },
-        end: { dateTime: endDate.toISOString() },
-      };
-
-      const result = await calendarRequest(session.user.id, "https://www.googleapis.com/calendar/v3/calendars/primary/events", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(event)
-      });
-
-      if (!result.response) {
-        return NextResponse.json({ error: "Connect Google Calendar to continue.", code: result.code }, { status: 409 });
-      }
-      const googleRes = result.response;
-      if (!googleRes.ok) {
-        errors.push(`Failed to sync ${gig.title}`);
-        continue;
-      }
-
-      const data = await googleRes.json();
-
-      if (data.id) {
-        await prisma.gigSync.create({
-          data: {
-            userId: session.user.id,
-            gigId: gig.id,
-            googleEventId: data.id
-          }
-        });
-        syncedCount++;
-      }
-    }
-
-    if (errors.length > 0 && syncedCount === 0) {
-      return NextResponse.json({ error: "Failed to sync gigs", details: errors }, { status: 500 });
-    }
-
-    return NextResponse.json({ 
-      success: true, 
-      message: `Successfully synced ${syncedCount} gig(s) to your calendar.` 
+    return NextResponse.json({
+      success: true,
+      message: failures.length
+        ? "Synced " + synced + " gig(s). " + failures.length + " failed. Run sync again to retry."
+        : "Synced " + synced + " gig(s) to your calendar.",
+      failed: failures.length,
     });
-
   } catch (error) {
-    console.error("Sync All error:", error);
+    console.error("Sync all gigs failed", error);
     return NextResponse.json({ error: "Could not sync gigs. Try again." }, { status: 500 });
   }
 }

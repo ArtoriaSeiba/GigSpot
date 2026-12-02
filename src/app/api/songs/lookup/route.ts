@@ -1,5 +1,6 @@
 import { bpmValue, parseSongKey, type RecordingMatch } from "@/lib/song-rehearsal";
 import { songEditorAccess } from "@/lib/song-editor-access";
+import { browserOnnxEnabled } from "@/lib/browser-onnx";
 
 type ITunesTrack = {
   kind: string; trackId: number; trackName: string; artistName: string;
@@ -153,6 +154,7 @@ export async function GET(req: Request) {
     freqBlog: Boolean(freqBlogKey),
     getSongBpm: Boolean(apiKey),
     jamJam: Boolean(process.env.JAM_JAM_API_KEY?.trim()),
+    browserOnnx: browserOnnxEnabled(),
     audio: Boolean(process.env.MUSIC_AI_API_KEY?.trim() && process.env.MUSIC_AI_WORKFLOW?.trim()),
   });
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AuthLayout } from "@/components/auth-layout";
 import { AuthMessage, PasswordField } from "@/components/auth-controls";
-import { inviteAuthCallback, inviteAuthHref } from "@/lib/band-link-invites";
+import { authHref, safeAuthCallback } from "@/lib/auth-callback";
 
 export default function ResetPasswordPage() {
   return <Suspense fallback={<div className="workspace-shell min-h-dvh" />}><ResetForm /></Suspense>;
@@ -14,7 +14,7 @@ export default function ResetPasswordPage() {
 function ResetForm() {
   const params = useSearchParams();
   const token = params.get("token");
-  const callback = inviteAuthCallback(params.get("callbackUrl"));
+  const callback = safeAuthCallback(params.get("callbackUrl"));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -60,8 +60,8 @@ function ResetForm() {
           <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Saving…" : "Update Password"}</button>
         </form>
       )}
-      {!saved && <Link href={callback ? `/forgot-password?${new URLSearchParams({ callbackUrl: callback })}` : "/forgot-password"} className="block text-sm text-violet-200 hover:underline">Request A New Link</Link>}
-      <Link href={inviteAuthHref("/login", callback)} className={saved ? "workspace-primary" : "block text-sm font-semibold text-violet-200 hover:underline"}>Back To Sign In</Link>
+      {!saved && <Link href={authHref("/forgot-password", callback)} className="block text-sm text-violet-200 hover:underline">Request A New Link</Link>}
+      <Link href={authHref("/login", callback)} className={saved ? "workspace-primary" : "block text-sm font-semibold text-violet-200 hover:underline"}>Back To Sign In</Link>
     </AuthLayout>
   );
 }

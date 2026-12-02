@@ -1,4 +1,6 @@
-export function toTitleCase(str: any): string {
+import { formatGigLoadIn, gigTimeZone } from "@/lib/gig-calendar";
+
+export function toTitleCase(str: unknown): string {
   if (typeof str !== "string" || !str) return "";
   return str
     .split(" ")
@@ -43,6 +45,7 @@ export function formatGigCallSheet(gig: CallSheetGig): string {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: gigTimeZone,
   });
 
   const lines: string[] = [
@@ -52,10 +55,7 @@ export function formatGigCallSheet(gig: CallSheetGig): string {
   ];
 
   if (gig.loadInTime) {
-    const timeStr = new Date(gig.loadInTime).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timeStr = formatGigLoadIn(gig.loadInTime) + " (Malaysia time)";
     lines.push(`*Load-in:* ${timeStr}`);
   }
 

@@ -17,7 +17,7 @@ export async function GET() {
       bandName: bandMember.band.name,
       userId: session.user.id
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch role" }, { status: 500 });
   }
 }

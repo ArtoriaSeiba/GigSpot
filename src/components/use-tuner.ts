@@ -21,7 +21,7 @@ function release(input: Microphone | null) {
   if (input.context && input.context.state !== "closed") void input.context.close().catch(() => {});
 }
 
-export function useTuner() {
+export function useTuner(pollInterval = 85) {
   const microphone = useRef<Microphone | null>(null);
   const [state, setState] = useState<TunerState>({ status: "idle" });
 
@@ -91,15 +91,19 @@ export function useTuner() {
       const samples = new Float32Array(analyser.fftSize);
       const detect = makePitchDetector(context.sampleRate, samples.length);
       let filtered: number | null = null;
+      let lastPitchAt = -Infinity;
       setState({ status: "listening", hz: null });
       current.timer = setInterval(() => {
         analyser.getFloatTimeDomainData(samples);
         const hz = detect(samples);
-        filtered = hz && filtered && Math.abs(Math.log2(hz / filtered)) < 0.04
-          ? 0.65 * hz + 0.35 * filtered
-          : hz;
+        if (hz) {
+          filtered = filtered && Math.abs(Math.log2(hz / filtered)) < 0.04 ? 0.55 * hz + 0.45 * filtered : hz;
+          lastPitchAt = performance.now();
+        } else if (performance.now() - lastPitchAt >= 240) {
+          filtered = null;
+        }
         setState({ status: "listening", hz: filtered });
-      }, 85);
+      }, pollInterval);
     } catch (error) {
       if (microphone.current !== current) return;
       disconnect();

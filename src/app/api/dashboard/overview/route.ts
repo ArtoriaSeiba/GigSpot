@@ -1,102 +1,71 @@
-import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient, type Prisma } from "@prisma/client";
 import { getBandContext } from "@/lib/band-context";
+import { gigDateKey } from "@/lib/gig-calendar";
+import { prisma } from "@/lib/prisma";
 import { taskAssigneeIds } from "@/lib/utils";
 
-const prisma = new PrismaClient();
-type OverviewGig = Prisma.GigGetPayload<{ include: { band: { select: { name: true } } } }>;
-type RecentTask = Prisma.TaskGetPayload<{ include: { band: { select: { name: true } } } }> & { assignedName: string | null };
-
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const summary = new URL(req.url).searchParams.has("summary");
 
-  const userId = session.user.id;
+  const [myBands, active, myInvites, notifications] = await Promise.all([
+    prisma.bandMember.findMany({
+      where: { userId },
+      select: { bandId: true, bandRole: true, band: { select: { name: true, _count: { select: { members: true } } } } },
+    }),
+    getBandContext(userId),
+    summary ? [] : prisma.bandInvite.findMany({
+      where: { email: session.user.email ?? "" },
+      include: { band: { select: { name: true } } },
+    }),
+    summary ? [] : prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 5 }),
+  ]);
 
-
-  // User-level data
-  const myInvites = await prisma.bandInvite.findMany({
-    where: { email: session.user.email || "" },
-    include: { band: { select: { name: true } } }
-  });
-
-  const notifications = await prisma.notification.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    take: 5
-  });
-
-  const myBands = await prisma.bandMember.findMany({
-    where: { userId },
-    include: { band: { include: { _count: { select: { members: true } } } } }
-  });
-
-  const bandIds = myBands.map(b => b.bandId);
-  const hasBand = bandIds.length > 0;
-
-  let nextGigs: OverviewGig[] = [];
-  let recentTasks: RecentTask[] = [];
-  const totalStats = { members: 0, songs: 0, gear: 0 };
-
-  const activeContext = await getBandContext(userId);
-
-  if (activeContext) {
-    const activeBandId = activeContext.bandId;
-    const isBandAdmin = activeContext.bandRole === "ADMIN";
-    nextGigs = await prisma.gig.findMany({
-      where: { bandId: { in: bandIds }, date: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } },
+  const bandIds = myBands.map(({ bandId }) => bandId);
+  const [nextGigs, openTasks, members, songs, gear] = await Promise.all([
+    bandIds.length ? prisma.gig.findMany({
+      where: { bandId: { in: bandIds }, date: { gte: new Date(gigDateKey(new Date())) } },
       orderBy: { date: "asc" },
-      take: 5,
-      include: { band: { select: { name: true } } }
-    });
-
-    const openTasks = await prisma.task.findMany({
+      take: summary ? 1 : 5,
+      include: { band: { select: { name: true } } },
+    }) : [],
+    active ? prisma.task.findMany({
       where: {
-        bandId: activeBandId,
+        bandId: active.bandId,
         status: { not: "COMPLETED" },
-        ...(isBandAdmin ? {} : { assignedTo: { contains: userId } }),
+        ...(active.bandRole === "ADMIN" ? {} : { assignedTo: { contains: userId } }),
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: { band: { select: { name: true } } }
-    });
-
-    const uniqueMembers = await prisma.bandMember.findMany({
-      where: { bandId: activeBandId },
+      include: { band: { select: { name: true } } },
+    }) : [],
+    active ? prisma.bandMember.findMany({
+      where: { bandId: active.bandId },
       select: { userId: true, user: { select: { name: true } } },
-      distinct: ['userId']
-    });
-    totalStats.members = uniqueMembers.length;
+    }) : [],
+    active ? prisma.song.count({ where: { bandId: active.bandId } }) : 0,
+    active ? prisma.gear.count({ where: { bandId: active.bandId } }) : 0,
+  ]);
 
-    const visibleTasks = isBandAdmin
-      ? openTasks
-      : openTasks.filter((task) => taskAssigneeIds(task.assignedTo).includes(userId));
-    recentTasks = visibleTasks.map(task => {
-      let assignedNames = null;
-      if (task.assignedTo) {
-        assignedNames = taskAssigneeIds(task.assignedTo).map((id) => {
-          const member = uniqueMembers.find(m => m.userId === id);
-          return member?.user?.name || "Unknown User";
-        }).join(', ');
-      }
-      return {
-        ...task,
-        assignedName: assignedNames
-      };
-    });
-
-    totalStats.songs = await prisma.song.count({ where: { bandId: activeBandId } });
-    totalStats.gear = await prisma.gear.count({ where: { bandId: activeBandId } });
-  }
+  const names = new Map(members.map(({ userId, user }) => [userId, user.name]));
+  const recentTasks = openTasks.flatMap((task) => {
+    const assignees = taskAssigneeIds(task.assignedTo);
+    if (active?.bandRole !== "ADMIN" && !assignees.includes(userId)) return [];
+    const assignedName = assignees.length ? assignees.map((id) => names.get(id) ?? "Unknown User").join(", ") : null;
+    return [summary ? { id: task.id, title: task.title, status: task.status, assignedName } : { ...task, assignedName }];
+  });
 
   return NextResponse.json({
-    hasBand,
-    bands: myBands.map(b => ({ id: b.bandId, name: b.band.name, role: b.bandRole, memberCount: b.band._count.members })),
+    hasBand: bandIds.length > 0,
+    bands: myBands.map((b) => ({ id: b.bandId, name: b.band.name, role: b.bandRole, memberCount: b.band._count.members })),
+    activeBandId: active?.bandId,
     myInvites,
     notifications,
-    nextGigs,
+    nextGigs: summary ? nextGigs.map(({ id, bandId, title, date, venue, band }) => ({ id, bandId, title, date, venue, band })) : nextGigs,
     recentTasks,
-    totalStats
+    totalStats: { members: members.length, songs, gear },
   });
 }

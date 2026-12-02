@@ -3,11 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link2, Music } from "lucide-react";
 import { chartPreview, parseSongKey, shiftSongKey } from "@/lib/song-rehearsal";
-import {
-  detectLocalJamJamCharts,
-  type ChartImportStatus,
-  type ImportedChordChart,
-} from "@/lib/jam-jam-chart";
+import type { ChartImportStatus, ImportedChordChart } from "@/lib/jam-jam-chart";
 import { WorkspaceRequestError, workspaceErrorMessage, workspaceRequest } from "@/lib/workspace-requests";
 
 const endpoint = "/api/songs/chart-import";
@@ -45,13 +41,16 @@ function stripLyricsToChordsOnly(chartText: string): string {
   return output.join("\n").trim();
 }
 
-export function ChartLinkImport({ originalKey, hasChart, onApply }: {
+export function ChartLinkImport({ originalKey, hasChart, browserOnnx, onApply }: {
   originalKey: string;
   hasChart: boolean;
+  browserOnnx: boolean;
   onApply: (chart: ImportedChordChart) => void;
 }) {
   const [url, setUrl] = useState("");
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [modelFile, setModelFile] = useState<File | null>(null);
+  const requiresModel = process.env.NODE_ENV !== "development";
   const [chordsOnly, setChordsOnly] = useState(true);
   const [state, setState] = useState<ImportState>({ phase: "idle" });
   const [selected, setSelected] = useState(0);
@@ -100,12 +99,13 @@ export function ChartLinkImport({ originalKey, hasChart, onApply }: {
   }, [state]);
 
   async function startLocalAudioImport() {
-    if (!audioFile || state.phase === "starting" || state.phase === "polling" || state.phase === "analyzing") return;
+    if (!browserOnnx || !audioFile || (requiresModel && !modelFile) || busy) return;
     setState({ phase: "analyzing" });
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     try {
-      const charts = await detectLocalJamJamCharts(audioFile);
+      const { detectLocalJamJamCharts } = await import("@/lib/jam-jam-chart");
+      const charts = await detectLocalJamJamCharts(audioFile, modelFile);
       if (!charts.length) {
         setState({
           phase: "error",
@@ -160,7 +160,7 @@ export function ChartLinkImport({ originalKey, hasChart, onApply }: {
     <details className="rounded-xl border border-white/10 bg-white/3 p-3">
       <summary className="cursor-pointer text-sm font-semibold">Import Chords</summary>
       <div className="mt-3 space-y-4">
-        {process.env.NODE_ENV === "development" && <div className="space-y-2.5">
+        {browserOnnx && <div className="space-y-2.5">
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">
             Detect Chords From Audio File
             <input
@@ -175,14 +175,20 @@ export function ChartLinkImport({ originalKey, hasChart, onApply }: {
               }}
             />
           </label>
-          <p className="text-xs text-zinc-400">
-            Runs Jam Jam’s ONNX model directly in your browser—no API key or conversion limit.
-          </p>
+          {requiresModel && <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+            Jam Jam v4 ONNX Model
+            <input type="file" accept=".onnx" disabled={busy} className="workspace-input"
+              onChange={(event) => {
+                setModelFile(event.target.files?.[0] ?? null);
+                setState({ phase: "idle" });
+              }} />
+          </label>}
+          <p className="text-xs text-zinc-400">The audio and model stay in your browser.</p>
           {!chart && (
             <button
               type="button"
               className="workspace-secondary"
-              disabled={busy || !audioFile}
+              disabled={busy || !audioFile || (requiresModel && !modelFile)}
               onClick={() => void startLocalAudioImport()}
             >
               <Music aria-hidden="true" className="size-4" />

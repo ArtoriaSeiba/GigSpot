@@ -1,7 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
-
 async function main() {
+  const { prisma } = await import('./src/lib/prisma.ts');
   try {
     const existing = await prisma.account.findFirst({ where: { providerAccountId: '12345' } });
     if (existing) await prisma.account.delete({ where: { id: existing.id } });
@@ -23,9 +21,9 @@ async function main() {
     await prisma.account.deleteMany({ where: { providerAccountId: '12345' }});
   } catch (e) {
     console.error('Error creating account:', e);
+  } finally {
+    await prisma.$disconnect();
   }
 }
 
-main()
-  .catch(console.error)
-  .finally(() => prisma.$disconnect());
+main().catch(console.error);

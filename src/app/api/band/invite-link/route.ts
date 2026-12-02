@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { PrismaClient, type BandLinkInvite } from "@prisma/client";
+import type { BandLinkInvite } from "@prisma/client";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { getBandContext } from "@/lib/band-context";
+import { prisma } from "@/lib/prisma";
 import { getInviteStatus, type BandLinkInviteHistoryPage, type BandLinkInviteSummary } from "@/lib/band-link-invites";
 
-const prisma = new PrismaClient();
 const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const HISTORY_PAGE_SIZE = 10;
 const headers = { "Cache-Control": "no-store" };

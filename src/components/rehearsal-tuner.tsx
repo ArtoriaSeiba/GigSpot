@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import { AudioLines, ChevronDown, Guitar, Maximize2, Mic, Music2, Square } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AudioLines, Guitar, Maximize2, Mic, Music2, Square } from "lucide-react";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
 import { useTuner } from "@/components/use-tuner";
 import { centsFromNote, nearestNote, noteFrequency, noteName } from "@/lib/tuner-pitch";
@@ -34,17 +34,38 @@ function PitchMeter({ cents, tuned, compact }: { cents: number | null; tuned: bo
   );
 }
 
-export function RehearsalTuner({ compact = false }: { compact?: boolean }) {
-  const { state, start, stop } = useTuner();
+export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }: { compact?: boolean; cameraActive?: boolean; onOpen?: () => void }) {
+  const { state, start, stop } = useTuner(cameraActive ? 170 : 85);
   const [expanded, setExpanded] = useState(false);
   const [full, setFull] = useState(false);
   const [instrumentIndex, setInstrumentIndex] = useState(0);
   const [presetIndex, setPresetIndex] = useState(0);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
   const [reference, setReference] = useState(440);
-  const panelId = useId();
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("gigspot-tuner-v1") ?? "null");
+        const instrument = tunerInstruments.findIndex(({ id }) => id === saved?.instrument);
+        if (instrument >= 0) {
+          setInstrumentIndex(instrument);
+          setPresetIndex(Math.max(0, tunerInstruments[instrument].presets.findIndex(({ name }) => name === saved?.preset)));
+        }
+        if (referencePitches.includes(saved?.reference)) setReference(saved.reference);
+      } catch {}
+      setLoaded(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const instrument = tunerInstruments[instrumentIndex];
   const preset = instrument.presets[presetIndex];
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem("gigspot-tuner-v1", JSON.stringify({ instrument: instrument.id, preset: preset?.name, reference }));
+    } catch {}
+  }, [instrument.id, loaded, preset?.name, reference]);
   const notes = preset?.notes ?? [];
   const hz = state.status === "listening" ? state.hz : null;
   const midi = hz === null ? null : nearestNote(hz, reference);
@@ -60,7 +81,7 @@ export function RehearsalTuner({ compact = false }: { compact?: boolean }) {
   const active = state.status === "starting" || state.status === "listening";
   const actionLabel = state.status === "starting" ? "Cancel" : active ? "Stop Tuner" : "Start Tuner";
   const status = cents === null
-    ? hz !== null ? "Outside Preset" : state.status === "listening" ? "Waiting for a Note" : "Ready to Tune"
+    ? hz !== null ? "Outside Preset" : state.status === "listening" ? "Pluck One String" : "Ready To Tune"
     : tuned ? "In Tune" : cents < 0 ? "Flat" : "Sharp";
   const hint = cents !== null
     ? tuned ? "Pitch is centered" : cents < 0 ? "Raise the pitch" : "Lower the pitch"
@@ -72,7 +93,7 @@ export function RehearsalTuner({ compact = false }: { compact?: boolean }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium text-zinc-300">Detected Note</p>
-            <p className={`font-bold leading-none tracking-tight tabular-nums ${isCompact ? "mt-1 text-3xl" : "mt-2 text-5xl sm:text-7xl"} ${tuned ? "text-emerald-100" : "text-violet-50"}`}>
+            <p className={`font-bold leading-none tracking-tight tabular-nums ${isCompact ? "mt-1 text-5xl" : "mt-2 text-5xl sm:text-7xl"} ${tuned ? "text-emerald-100" : "text-violet-50"}`}>
               {midi === null ? "—" : noteName(midi)}
             </p>
             <p className="mt-2 text-xs tabular-nums text-zinc-300">{hz === null ? "— Hz" : `${hz.toFixed(1)} Hz`}</p>
@@ -129,7 +150,6 @@ export function RehearsalTuner({ compact = false }: { compact?: boolean }) {
         <div className="grid min-w-0 items-start gap-4 @min-[56rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section className="workspace-panel min-w-0 space-y-5" aria-label="Live Pitch">
             {renderReadout(false)}
-            {renderMicrophone(false)}
             {preset && (
               <div className="space-y-2.5 border-t border-white/10 pt-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-1">
@@ -152,6 +172,7 @@ export function RehearsalTuner({ compact = false }: { compact?: boolean }) {
                 </div>
               </div>
             )}
+            {renderMicrophone(false)}
           </section>
           <section className="workspace-panel min-w-0 space-y-5" aria-label="Tuner Settings">
             <div className="space-y-2.5">
@@ -212,22 +233,24 @@ export function RehearsalTuner({ compact = false }: { compact?: boolean }) {
   if (!compact) return renderFullTuner();
 
   return (
-    <div className="space-y-2">
-      <button type="button" className="workspace-secondary" aria-expanded={expanded} aria-controls={panelId} onClick={() => {
-        if (expanded) stop();
-        setExpanded(!expanded);
-      }}>
-        <AudioLines aria-hidden="true" className="size-4" /> Tune <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
+    <>
+      <button type="button" className="workspace-secondary px-3" aria-haspopup="dialog" onClick={() => { onOpen?.(); setExpanded(true); }}>
+        <AudioLines aria-hidden="true" className="size-4" /> Quick Tune
       </button>
-      <div id={panelId} hidden={!expanded || full}>
-        {expanded && !full && <div className="space-y-3">{renderReadout(true)}{renderMicrophone(true)}</div>}
-      </div>
-      {full && <WorkspaceDialog title="Instrument Tuner" busy={false} onDismiss={() => {
+      {expanded && <WorkspaceDialog title={full ? "Instrument Tuner" : "Quick Tuner"} busy={false} onDismiss={() => {
         stop();
+        setExpanded(false);
         setFull(false);
-      }} wide>
-        {renderFullTuner()}
+      }} wide={full}>
+        {full ? renderFullTuner() : <div className="space-y-3">
+          {renderReadout(true)}
+          {preset && <div className="flex flex-wrap gap-1.5" aria-label="Target String">
+            <button type="button" className="workspace-secondary px-2 aria-pressed:border-violet-300/70" aria-pressed={targetIndex === null} onClick={() => setTargetIndex(null)}>Auto</button>
+            {notes.map((note, index) => <button type="button" key={index} className="workspace-secondary px-2 aria-pressed:border-violet-300/70" aria-pressed={targetIndex === index} onClick={() => setTargetIndex(index)}>{noteName(note)}</button>)}
+          </div>}
+          {renderMicrophone(true)}
+        </div>}
       </WorkspaceDialog>}
-    </div>
+    </>
   );
 }

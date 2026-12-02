@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getBandContext } from "@/lib/band-context";
 import { readGigPayment } from "@/lib/gig-payment-description";
 
-const prisma = new PrismaClient();
+function validAmount(value: unknown) {
+  const amount = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(amount) && amount > 0 && amount <= 100_000_000 ? Math.round(amount * 100) / 100 || null : null;
+}
+
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -34,6 +38,11 @@ export async function POST(req: Request) {
 
   try {
     const { type, amount, description, date } = await req.json();
+    const value = validAmount(amount);
+    const recordedAt = date ? new Date(date) : new Date();
+    if (!value || !["INCOME", "EXPENSE"].includes(type) || !Number.isFinite(recordedAt.getTime())) {
+      return NextResponse.json({ error: "Enter a valid amount, type, and date." }, { status: 400 });
+    }
     if (typeof description !== "string" || !description.trim() || readGigPayment(description.trim())) {
       return NextResponse.json({ error: "Enter a transaction description without a gig payment reference." }, { status: 400 });
     }
@@ -41,9 +50,9 @@ export async function POST(req: Request) {
     const transaction = await prisma.financeTransaction.create({
       data: {
         type,
-        amount: parseFloat(amount),
+        amount: value,
         description,
-        date: date ? new Date(date) : new Date(),
+        date: recordedAt,
         bandId: bandMember.bandId,
       },
     });
@@ -71,6 +80,10 @@ export async function PUT(req: Request) {
     }
 
     const payment = readGigPayment(existingTx.description);
+    const value = validAmount(amount);
+    if (!value || (!payment && !["INCOME", "EXPENSE"].includes(type))) {
+      return NextResponse.json({ error: "Enter a valid amount and transaction type." }, { status: 400 });
+    }
     if (typeof description !== "string" || !description.trim()) {
       return NextResponse.json({ error: "Enter a transaction description." }, { status: 400 });
     }
@@ -84,7 +97,7 @@ export async function PUT(req: Request) {
       where: { id },
       data: {
         type: payment ? "INCOME" : type,
-        amount: parseFloat(amount),
+        amount: value,
         description: payment ? `[GIG_PAYMENT:${payment.gigId}] ${suppliedPayment?.description ?? descriptionText}` : descriptionText,
       }
     });

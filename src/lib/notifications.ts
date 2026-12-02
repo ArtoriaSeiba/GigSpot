@@ -1,6 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
-const prisma = new PrismaClient();
 
 /** Create in-app notifications for all members of a band (optionally excluding the actor). */
 export async function notifyBandMembers({

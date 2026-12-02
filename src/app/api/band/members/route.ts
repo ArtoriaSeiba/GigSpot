@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import type { BandInvite, Prisma } from "@prisma/client";
 
-const prisma = new PrismaClient();
 
 import { getBandContext } from "@/lib/band-context";
 
@@ -19,7 +19,7 @@ export async function GET() {
     include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } }
   });
 
-  let pendingInvites: any[] = [];
+  let pendingInvites: BandInvite[] = [];
   if (bandMember.bandRole === "ADMIN") {
     pendingInvites = await prisma.bandInvite.findMany({
       where: { bandId: bandMember.bandId }
@@ -52,7 +52,7 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.BandMemberUpdateInput = {};
 
     // Only admins can change roles, and they cannot change their own role here
     if (role && role !== targetMember.bandRole) {

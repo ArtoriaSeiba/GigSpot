@@ -3,13 +3,16 @@ import { getServerSession } from "next-auth";
 import { encode } from "next-auth/jwt";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { appOrigin } from "@/lib/auth-config";
+import { authHref } from "@/lib/auth-callback";
 import { calendarCallbackPath, calendarScope, calendarStateCookie, findGoogleAccount } from "@/lib/google-calendar";
 
 export async function GET() {
-  const base = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
+  const base = appOrigin();
+  if (!base) return NextResponse.json({ error: "Google Calendar connection is unavailable." }, { status: 503 });
   const gigs = new URL("/dashboard/gigs", base);
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.redirect(new URL("/login", base));
+  if (!session?.user?.id) return NextResponse.redirect(new URL(authHref("/login", "/dashboard/gigs"), base));
   const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, NEXTAUTH_SECRET } = process.env;
   const account = await findGoogleAccount(session.user.id);
   if (!account || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !NEXTAUTH_SECRET) {

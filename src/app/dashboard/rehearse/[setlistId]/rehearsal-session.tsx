@@ -33,7 +33,7 @@ export function RehearsalSession({ id, gigId }: { id: string; gigId?: string }) 
     async function load() {
       try {
         if (gigId) {
-          const { gig } = await workspaceRequest<GigResponse>(`/api/gigs/${encodeURIComponent(gigId)}`, "Could not load the gig setlist.", options);
+          const { gig } = await workspaceRequest<GigResponse>(`/api/gigs/${encodeURIComponent(gigId)}?reader=1&setlistId=${encodeURIComponent(id)}`, "Could not load the gig setlist.", options);
           const setlist = gig.setlists.find((item) => item.id === id);
           if (!setlist) {
             if (!controller.signal.aborted) setState({ status: "error", message: "This setlist is no longer available for the gig." });
@@ -45,7 +45,7 @@ export function RehearsalSession({ id, gigId }: { id: string; gigId?: string }) 
             setlist: { name: setlist.name, gigTitle: gig.title },
           });
         } else {
-          const songs = await workspaceRequest<RehearsalSong[]>("/api/songs", "Could not load the song.", options);
+          const songs = await workspaceRequest<RehearsalSong[]>(`/api/songs?id=${encodeURIComponent(id)}`, "Could not load the song.", options);
           const song = songs.find((item) => item.id === id);
           if (!controller.signal.aborted) setState(song
             ? { status: "ready", songs: [song] }
@@ -62,7 +62,7 @@ export function RehearsalSession({ id, gigId }: { id: string; gigId?: string }) 
 
   return (
     <div className="space-y-4">
-      <Link href={backHref} className="inline-flex min-h-10 items-center gap-2 rounded-lg text-sm text-zinc-300 hover:text-white">
+      <Link href={backHref} className="rehearsal-back inline-flex min-h-10 items-center gap-2 rounded-lg text-sm text-zinc-300 hover:text-white">
         <ArrowLeft aria-hidden="true" className="size-4" /> {backLabel}
       </Link>
       {isDemo ? <RehearsalCamera songs={[]} /> : state.status === "ready" && state.songs.length > 0 ? (

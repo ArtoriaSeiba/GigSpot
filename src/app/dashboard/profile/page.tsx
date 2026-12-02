@@ -1,82 +1,121 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import { bandRoleLabel } from "@/lib/utils";
-import { User, Mail, CalendarDays, Loader2, Save, Camera, Phone, FileText, Music2, Trash2, Image as ImageIcon } from "lucide-react";
+import { CalendarDays, Loader2, Save, Phone, FileText, Music2, Trash2, Image as ImageIcon } from "lucide-react";
 import toast from "react-hot-toast";
+import { resizeUpload } from "@/lib/resize-upload";
+import { workspaceRequest } from "@/lib/workspace-requests";
+
+type Profile = {
+  name: string | null;
+  email: string | null;
+  availability: string | null;
+  phone: string | null;
+  bio: string | null;
+  image: string | null;
+  coverImage: string | null;
+  bandMembers: { bandId: string; bandRole: string; band: { name: string } }[];
+};
 
 export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [saveError, setSaveError] = useState("");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [availability, setAvailability] = useState("");
   const [phone, setPhone] = useState("");
   const [bio, setBio] = useState("");
-  const [bands, setBands] = useState<any[]>([]);
+  const [bands, setBands] = useState<Profile["bandMembers"]>([]);
   const [image, setImage] = useState<string | null>(null);
   const [coverImage, setCoverImage] = useState<string | null>(null);
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  const [removeCover, setRemoveCover] = useState(false);
   
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'cover') => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (type === 'avatar') setImage(reader.result as string);
-        else setCoverImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (type === "avatar") {
+      setImage(URL.createObjectURL(file));
+      setRemoveAvatar(false);
+    } else {
+      setCoverImage(URL.createObjectURL(file));
+      setRemoveCover(false);
     }
   };
 
+  useEffect(() => () => {
+    if (image?.startsWith("blob:")) URL.revokeObjectURL(image);
+  }, [image]);
+  useEffect(() => () => {
+    if (coverImage?.startsWith("blob:")) URL.revokeObjectURL(coverImage);
+  }, [coverImage]);
+
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await fetch("/api/profile");
-        if (res.ok) {
-          const data = await res.json();
-          setName(data.name || "");
-          setEmail(data.email || "");
-          setAvailability(data.availability || "");
-          setPhone(data.phone || "");
-          setBio(data.bio || "");
-          setBands(data.bandMembers || []);
-          setImage(data.image || null);
-          setCoverImage(data.coverImage || null);
-        }
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchProfile();
-  }, []);
+    const controller = new AbortController();
+    workspaceRequest<Profile>("/api/profile", "Could not load your profile.", { signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setName(data.name ?? "");
+        setEmail(data.email ?? "");
+        setAvailability(data.availability ?? "");
+        setPhone(data.phone ?? "");
+        setBio(data.bio ?? "");
+        setBands(data.bandMembers);
+        setImage(data.image);
+        setCoverImage(data.coverImage);
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
+  }, [loadAttempt]);
+
+  function removeImage(type: "avatar" | "cover") {
+    const input = type === "avatar" ? avatarInputRef.current : coverInputRef.current;
+    if (input) input.value = "";
+    if (type === "avatar") {
+      setImage(null);
+      setRemoveAvatar(true);
+    } else {
+      setCoverImage(null);
+      setRemoveCover(true);
+    }
+  }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setIsSaving(true);
+    setSaveError("");
     try {
-      const res = await fetch("/api/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, availability, phone, bio, image, coverImage }),
-      });
-      if (res.ok) {
-        toast.success("Profile updated successfully!");
-      } else {
-        toast.error("Failed to update profile.");
-      }
-    } catch (e) {
-      console.error(e);
-      toast.error("An error occurred.");
+      const form = new FormData();
+      Object.entries({ name, availability, phone, bio }).forEach(([key, value]) => form.set(key, value));
+      const avatar = avatarInputRef.current?.files?.[0];
+      const cover = coverInputRef.current?.files?.[0];
+      if (avatar) form.set("avatarFile", await resizeUpload(avatar, 512));
+      if (cover) form.set("coverFile", await resizeUpload(cover, 1600));
+      if (removeAvatar) form.set("removeAvatar", "true");
+      if (removeCover) form.set("removeCover", "true");
+      const { user } = await workspaceRequest<{ user: Profile }>("/api/profile", "Could not save your profile. Try again.", { method: "PUT", body: form });
+      setImage(user.image);
+      setCoverImage(user.coverImage);
+      setRemoveAvatar(false);
+      setRemoveCover(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+      if (coverInputRef.current) coverInputRef.current.value = "";
+      toast.success("Profile updated successfully.");
+    } catch (error) {
+      setSaveError(error instanceof Error && !(error instanceof TypeError) ? error.message : "Could not save your profile. Try again.");
     } finally {
       setIsSaving(false);
-      window.scrollTo(0, 0);
     }
   };
 
@@ -154,13 +193,22 @@ export default function ProfilePage() {
         </div>
       </header>
 
-      <form onSubmit={handleSave} className="space-y-16 mt-8">
+      {loadError ? (
+        <div className="workspace-panel">
+          <p role="alert">Could not load your profile.</p>
+          <button type="button" className="workspace-secondary mt-3" onClick={() => {
+            setLoadError(false);
+            setIsLoading(true);
+            setLoadAttempt((attempt) => attempt + 1);
+          }}>Try Again</button>
+        </div>
+      ) : <form onSubmit={handleSave} className="space-y-16 mt-8">
         
         {/* Cover Photo */}
         <div className="glass-card rounded-[2rem] border border-zinc-800 overflow-visible relative group mb-12">
           <div className="h-64 md:h-80 w-full bg-zinc-900 relative rounded-[2rem] overflow-hidden">
             {coverImage ? (
-              <img src={coverImage} alt="Cover" className="w-full h-full object-cover" />
+              <Image src={coverImage} alt="Cover" fill unoptimized className="object-cover" />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600">
                 <ImageIcon className="w-12 h-12 mb-2 opacity-50" />
@@ -173,11 +221,11 @@ export default function ProfilePage() {
                 Upload Cover Photo
               </button>
               {coverImage && (
-                <button type="button" onClick={() => setCoverImage(null)} className="p-3 bg-red-500/20 hover:bg-red-500/40 text-red-300 rounded-xl backdrop-blur-md transition-colors" title="Remove Cover Photo">
+                <button type="button" disabled={isSaving} onClick={() => removeImage("cover")} className="p-3 bg-red-500/20 hover:bg-red-500/40 text-red-300 rounded-xl backdrop-blur-md transition-colors" title="Remove Cover Photo">
                   <Trash2 className="w-5 h-5" />
                 </button>
               )}
-              <input type="file" ref={coverInputRef} onChange={(e) => handleImageChange(e, 'cover')} accept="image/*" className="hidden" />
+              <input type="file" disabled={isSaving} ref={coverInputRef} onChange={(e) => handleImageChange(e, 'cover')} accept="image/jpeg,image/png,image/webp" className="hidden" />
             </div>
           </div>
           
@@ -186,7 +234,7 @@ export default function ProfilePage() {
             <div className="relative group/avatar">
               <div className="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-zinc-950 border-4 border-zinc-900 overflow-hidden relative shadow-2xl">
                 {image ? (
-                  <img src={image} alt="Profile" className="w-full h-full object-cover" />
+                  <Image src={image} alt="Profile" fill unoptimized className="object-cover" />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 bg-zinc-900">
                     <ImageIcon className="w-8 h-8 opacity-50" />
@@ -198,11 +246,11 @@ export default function ProfilePage() {
                     Change Photo
                   </button>
                   {image && (
-                    <button type="button" onClick={() => setImage(null)} className="text-xs text-red-300 font-bold bg-red-500/20 hover:bg-red-500/40 px-3 py-2 rounded-lg backdrop-blur-sm">
+                    <button type="button" disabled={isSaving} onClick={() => removeImage("avatar")} className="text-xs text-red-300 font-bold bg-red-500/20 hover:bg-red-500/40 px-3 py-2 rounded-lg backdrop-blur-sm">
                       Remove
                     </button>
                   )}
-                  <input type="file" ref={avatarInputRef} onChange={(e) => handleImageChange(e, 'avatar')} accept="image/*" className="hidden" />
+                  <input type="file" disabled={isSaving} ref={avatarInputRef} onChange={(e) => handleImageChange(e, 'avatar')} accept="image/jpeg,image/png,image/webp" className="hidden" />
                 </div>
               </div>
             </div>
@@ -293,7 +341,7 @@ export default function ProfilePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {bands.map((b: any) => (
+              {bands.map((b) => (
                 <div key={b.bandId} className="bg-zinc-900/50 hover:bg-zinc-900 rounded-2xl p-5 flex flex-col border border-zinc-800/50 transition-colors">
                   <span className="font-bold text-white text-lg">{b.band.name}</span>
                   <span className="text-xs font-bold text-indigo-400 mt-2">{bandRoleLabel(b.bandRole)}</span>
@@ -303,6 +351,7 @@ export default function ProfilePage() {
           )}
         </div>
 
+        {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}
         <div className="flex justify-end pt-4">
           <button 
             type="submit" disabled={isSaving} 
@@ -313,7 +362,7 @@ export default function ProfilePage() {
           </button>
         </div>
 
-      </form>
+      </form>}
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { Briefcase, Plus, Loader2, X, AlertTriangle, ShieldCheck, Edit2, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import toast from "react-hot-toast";
+import { WorkspaceRequestError, workspaceErrorMessage, workspaceMutation, workspaceRequest, type BandRole } from "@/lib/workspace-requests";
 
 type GearItem = {
   id: string;
@@ -15,6 +17,9 @@ type GearItem = {
 export default function GearInventoryPage() {
   const [gearItems, setGearItems] = useState<GearItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [formError, setFormError] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGear, setEditingGear] = useState<GearItem | null>(null);
 
@@ -40,52 +45,48 @@ export default function GearInventoryPage() {
       setCondition("Good");
       setAssignedTo("");
     }
+    setFormError("");
     setIsModalOpen(true);
   };
 
-  const fetchGear = async () => {
-    try {
-      const roleRes = await fetch("/api/band/role");
-      if (roleRes.ok) {
-        const { role } = await roleRes.json();
-        setBandRole(role);
-      }
-      
-      const res = await fetch("/api/gear");
-      const data = await res.json();
-      setGearItems(Array.isArray(data) ? data : []);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  function refreshGear() {
+    setLoadError(false);
+    setIsLoading(true);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   useEffect(() => {
-    fetchGear();
-  }, []);
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    const gear = workspaceRequest<GearItem[]>("/api/gear", "Could not load gear.", options).catch((error: unknown) => {
+      if (error instanceof WorkspaceRequestError && error.status === 404) return [];
+      throw error;
+    });
+    Promise.all([gear, workspaceRequest<BandRole>("/api/band/role", "Could not load band role.", options)])
+      .then(([items, membership]) => {
+        if (!controller.signal.aborted) {
+          setGearItems(items);
+          setBandRole(membership.role);
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
+  }, [loadAttempt]);
 
   const handleAddGear = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
+    setFormError("");
     try {
-      const url = "/api/gear";
-      const method = editingGear ? "PUT" : "POST";
-      const body = editingGear
-        ? JSON.stringify({ id: editingGear.id, name, type, condition, assignedTo })
-        : JSON.stringify({ name, type, condition, assignedTo });
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body,
-      });
-      if (res.ok) {
-        setIsModalOpen(false);
-        fetchGear();
-      }
-    } catch (e) {
-      console.error(e);
+      await workspaceMutation("/api/gear", editingGear ? "PUT" : "POST", {
+        id: editingGear?.id, name, type, condition, assignedTo,
+      }, "Could not save the gear item. Try again.");
+      setIsModalOpen(false);
+      refreshGear();
+    } catch (error) {
+      setFormError(workspaceErrorMessage(error, "Could not save the gear item. Try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -94,14 +95,10 @@ export default function GearInventoryPage() {
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this gear item?")) return;
     try {
-      const res = await fetch("/api/gear", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id })
-      });
-      if (res.ok) fetchGear();
-    } catch (e) {
-      console.error(e);
+      await workspaceMutation("/api/gear", "DELETE", { id }, "Could not delete the gear item. Try again.");
+      refreshGear();
+    } catch (error) {
+      toast.error(workspaceErrorMessage(error, "Could not delete the gear item. Try again."));
     }
   };
 
@@ -123,7 +120,12 @@ export default function GearInventoryPage() {
         )}
       </header>
 
-      {isLoading ? (
+      {loadError ? (
+        <div className="workspace-panel">
+          <p role="alert">Could not load gear.</p>
+          <button type="button" className="workspace-secondary mt-3" onClick={refreshGear}>Try Again</button>
+        </div>
+      ) : isLoading ? (
         <div className="glass-card rounded-3xl p-6 mt-8 animate-pulse">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -217,6 +219,7 @@ export default function GearInventoryPage() {
             <h2 className="text-2xl font-bold text-white mb-6">{editingGear ? "Edit Gear" : "Log New Gear"}</h2>
             
             <form onSubmit={handleAddGear} className="space-y-4">
+              {formError && <p role="alert" className="text-sm text-red-300">{formError}</p>}
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 ml-1">Item Name / Model</label>
                 <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none" placeholder="Fender Stratocaster" />

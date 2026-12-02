@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { connection } from "next/server";
 import { Toaster } from "react-hot-toast";
 import "./globals.css";
 import Providers from "@/components/providers";
@@ -11,11 +12,12 @@ export const metadata: Metadata = {
   description: "Centralized hub for local bands with AR fretboard projection.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await connection();
   return (
     <html lang="en" className="dark">
       <body className={`${inter.className} antialiased relative`}>
