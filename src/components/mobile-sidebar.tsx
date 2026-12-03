@@ -5,7 +5,7 @@ import { bandRoleLabel } from "@/lib/utils";
 import { Menu, X } from "lucide-react";
 import { GigSpotBrand } from "@/components/gigspot-brand";
 import { BandSwitcher } from "@/components/band-switcher";
-import { DashboardNav } from "@/components/dashboard-nav";
+import { DashboardBottomNav, DashboardNav, handsetNavItem } from "@/components/dashboard-nav";
 import { LogoutButton } from "@/components/logout-button";
 
 interface MobileSidebarProps {
@@ -42,10 +42,27 @@ export function MobileSidebar({ user, bandRole, activeBandId }: MobileSidebarPro
         aria-label="Open Dashboard Menu"
         aria-expanded={isOpen}
         aria-controls="mobile-dashboard-menu"
-        className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-300 hover:bg-white/5 hover:text-white"
+        className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-300 hover:bg-white/5 hover:text-white max-md:hidden"
       >
         <Menu aria-hidden="true" className="size-6" />
       </button>
+
+      <DashboardBottomNav more={
+        <button
+          type="button"
+          onClick={() => {
+            dialog.current?.showModal();
+            setIsOpen(true);
+          }}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls="mobile-dashboard-menu"
+          className={handsetNavItem}
+        >
+          <Menu aria-hidden="true" className="size-[18px]" />
+          More
+        </button>
+      } />
 
       <dialog
         id="mobile-dashboard-menu"

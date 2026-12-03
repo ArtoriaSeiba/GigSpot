@@ -66,7 +66,7 @@ function SetlistRow({ item, index, canEdit, busy, allowRemove, first, last, onMo
           {item.song.tempo !== null && <span>{item.song.tempo} BPM</span>}
         </p>
       </div>
-      <div className="ml-auto flex shrink-0 items-center">
+      <div className="ml-auto flex shrink-0 items-center max-md:flex-wrap max-md:justify-end">
         {(item.song.rehearsalNotes || item.song.chordChart) && (
           <button type="button" className="workspace-icon-button" aria-label={`Rehearsal Notes for ${item.song.title}`} onClick={onNotes}><NotebookPen aria-hidden="true" className="size-4" /></button>
         )}
@@ -228,7 +228,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       <Link href="/dashboard/gigs" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-zinc-300 hover:text-white">
         <ArrowLeft aria-hidden="true" className="size-4" /> Back To Gigs
       </Link>
@@ -307,7 +307,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
                   <input className="workspace-input" type="search" placeholder="Title or artist" value={query} onChange={(event) => setQuery(event.target.value)} />
                 </label>
                 <p role="status" className="text-sm text-zinc-400">{matches.length === 0 ? "No matching songs." : `${matches.length} ${matches.length === 1 ? "song" : "songs"} available`}</p>
-                <ul className="workspace-nav max-h-[28rem] divide-y divide-zinc-800 overflow-y-auto">
+                <ul className="workspace-nav max-h-[28rem] divide-y divide-zinc-800 overflow-y-auto max-md:max-h-80 max-md:overflow-y-auto">
                   {matches.map((song) => (
                     <li key={song.id} className="flex items-center justify-between gap-3 py-2">
                       <div className="min-w-0">

@@ -87,7 +87,7 @@ function EntryForm({ register, initialCallback, googleEnabled, signInError }: { 
       {googleEnabled && <div className="auth-email-divider flex items-center gap-3 text-xs font-medium text-zinc-400">
         <span className="h-px flex-1 bg-white/10" /> Or Continue With Email <span className="h-px flex-1 bg-white/10" />
       </div>}
-      <form onSubmit={submit} className={`auth-entry-fields ${register ? "space-y-2.5" : "space-y-3"}`}>
+      <form onSubmit={submit} className={`auth-entry-fields max-md:space-y-3 ${register ? "space-y-2.5" : "space-y-3"}`}>
         {error && <AuthMessage>{error}</AuthMessage>}
         <div className={register ? "auth-identity auth-register-fields grid gap-2.5 min-[480px]:grid-cols-2" : "auth-identity"}>
           {register && <label className="grid min-w-0 gap-1 text-sm font-medium">Name<input name="name" autoComplete="name" required className="workspace-input" /></label>}

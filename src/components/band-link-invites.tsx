@@ -74,7 +74,7 @@ function InviteHistory({ revision }: { revision: number }) {
           {current.data.items.length === 0 ? (
             <p className="text-sm text-zinc-400">No invite history on this page.</p>
           ) : (
-            <ul className="divide-y divide-white/10">
+            <ul className="divide-y divide-white/10 max-md:max-h-80 max-md:overflow-y-auto">
               {current.data.items.map((invite) => <li key={invite.id} className="py-3"><InviteDetails invite={invite} /></li>)}
             </ul>
           )}
@@ -199,9 +199,9 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
         {!invites && !listError && <p role="status" className="text-sm text-zinc-400">Loading Invite Links…</p>}
         {invites?.length === 0 && <p className="text-sm text-zinc-400">No pending invite links. Use Invite Member to create one.</p>}
         {Boolean(invites?.length) && (
-          <ul className="divide-y divide-white/10">
+          <ul className="divide-y divide-white/10 max-md:max-h-80 max-md:overflow-y-auto">
             {invites?.map((invite) => (
-              <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3 max-md:gap-2 max-md:py-2">
                 <InviteDetails invite={invite} />
                 {invite.path && (
                   <div className="flex flex-wrap gap-2">
@@ -232,7 +232,7 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
       {(open || selected) && (
         <WorkspaceDialog title="Invite Member" busy={busy} onDismiss={closeCreator}>
           <div className="space-y-5">
-            <div className="workspace-row flex min-w-0 items-center gap-3 rounded-xl border p-3.5">
+            <div className="workspace-row flex min-w-0 items-center gap-3 rounded-xl border p-3.5 max-md:gap-2 max-md:p-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-violet-300/20 bg-violet-400/15 text-violet-100">
                 <Users aria-hidden="true" className="size-5" />
               </span>

@@ -1284,7 +1284,7 @@ export function RehearsalCamera({ songs, setlist }: {
         {song && step && <button type="button" className="workspace-secondary" onClick={() => { click.stop(); setToolDialog("bars"); }}>Session Bar Timing</button>}
       </div>
       <div className="flex flex-wrap gap-3 text-sm">
-        <label className="flex flex-wrap items-center gap-2">Count-In
+        <label className="flex flex-wrap items-center gap-2 max-md:gap-1">Count-In
           <select className="workspace-input w-auto" value={countInBars} onChange={(event) => { click.stop(); setCountInBars(Number(event.target.value)); }}>
             <option value={0}>Off</option>
             {Array.from({ length: 8 }, (_, index) => <option key={index} value={index + 1}>{index + 1} {index === 0 ? "Bar" : "Bars"}</option>)}
@@ -1342,19 +1342,19 @@ export function RehearsalCamera({ songs, setlist }: {
         )}
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,20%)]">
-        <section ref={practiceRef} data-rehearsal-screen={screenMode} data-calibrating={draft !== null} className="rehearsal-practice workspace-panel flex min-w-0 flex-col gap-3 p-3 sm:p-4" aria-label="Fretboard Practice">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,20%)] max-md:gap-2">
+        <section ref={practiceRef} data-rehearsal-screen={screenMode} data-calibrating={draft !== null} className="rehearsal-practice workspace-panel flex min-w-0 flex-col gap-3 p-3 sm:p-4 max-md:gap-2 max-md:p-3!" aria-label="Fretboard Practice">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 max-md:gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:gap-1">
             <p role="status" title={isMarkerDetected ? `Marker ${detectedMarkerId}` : undefined}
-              className={`flex h-8 w-36 shrink-0 items-center gap-2 rounded-full border border-white/10 px-2.5 text-xs font-medium ${cameraStatus === "ready" && isMarkerDetected ? "text-emerald-300" : "text-zinc-300"}`}>
+              className={`flex h-8 w-36 shrink-0 items-center gap-2 rounded-full border border-white/10 px-2.5 text-xs font-medium max-md:h-7 max-md:w-auto ${cameraStatus === "ready" && isMarkerDetected ? "text-emerald-300" : "text-zinc-300"}`}>
               <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
               <span className="truncate">{cameraStatus === "ready" ? markerStatus : "Camera Preview"}</span>
             </p>
             {activeCalibration && !draft && <span title={activeCalibration.name} className="rounded-full border border-violet-400/25 px-2.5 py-1.5 text-xs text-violet-100">Fretboard Profile Active</span>}
             {cameraStatus === "ready" && <span role="status" className="text-xs text-zinc-300">Camera Ready · {handStatus}</span>}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-md:gap-1">
               <button type="button" className="workspace-secondary px-3" onClick={() => setToolDialog("settings")}>
                 <Settings aria-hidden="true" className="size-4" /> Setup
               </button>
@@ -1385,7 +1385,7 @@ export function RehearsalCamera({ songs, setlist }: {
               ) : (
                 <p role="status">Tilt the neck slightly and check that the guides follow the strings.</p>
               )}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-md:gap-1">
                 {marking && !snapshot && <button type="button" className="workspace-primary disabled:opacity-50"
                   disabled={cameraStatus !== "ready" || !isMarkerDetected || detectedMarkerId !== TARGET_MARKER_ID} onClick={freezeCalibration}>Freeze Frame</button>}
                 {!marking && <>
@@ -1474,17 +1474,17 @@ export function RehearsalCamera({ songs, setlist }: {
             </div>
           )}
           {!draft && step && <section className="shrink-0 border-t border-(--gig-stroke) pt-2" aria-label="Playback">
-            <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap px-1 py-1">
-              <div className="flex shrink-0 items-center gap-2 text-sm text-zinc-300">
+            <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap px-1 py-1 max-md:grid max-md:grid-cols-12 max-md:gap-1 max-md:overflow-x-visible max-md:whitespace-normal max-md:px-0">
+              <div className="flex shrink-0 items-center gap-2 text-sm text-zinc-300 max-md:col-span-6 max-md:min-w-0 max-md:flex-wrap max-md:gap-1 max-md:text-xs">
                 <p className="hidden text-zinc-400 xl:block"><span className="text-xs">Previous</span><strong className="block">{previousIndex === undefined ? "—" : progression[previousIndex].symbol}</strong></p>
-                <p><span className="text-xs">Current Chord</span><strong className="block text-lg text-violet-100">{currentChordKey}</strong>
+                <p><span className="text-xs">Current Chord</span><strong className="block text-lg text-violet-100 max-md:wrap-anywhere max-md:text-base">{currentChordKey}</strong>
                   {song && (currentChordKey === "N.C." ? <span className="text-xs">No Chord</span>
                     : !currentChord ? <span className="text-xs text-amber-200">{standardTuning ? "Shape Unavailable" : "Shape Unavailable For This Tuning"}</span>
                       : capo > 0 && !canProjectShape ? <span className="text-xs text-amber-200">Calibrate In Setup</span> : null)}
                 </p>
                 {(song || queueMode) && <div className="min-w-12 border-l border-(--gig-stroke) pl-2">
                   <span className="text-xs">Up Next</span>
-                  <ol className="flex items-baseline gap-1.5">
+                  <ol className="flex items-baseline gap-1.5 max-md:flex-wrap max-md:gap-x-1">
                     {upcomingChords.map((index, position) => (
                       <li key={index} className={position === 0 ? "text-lg font-bold text-zinc-100" : "text-xs font-semibold text-zinc-400"}>
                         {progression[index].symbol}
@@ -1495,7 +1495,7 @@ export function RehearsalCamera({ songs, setlist }: {
                 </div>}
                 {song && capo > 0 && <p className="border-l border-(--gig-stroke) pl-2 text-xs text-violet-200">Capo {capo}</p>}
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1 max-md:col-span-6 max-md:justify-end">
                 <button type="button" aria-label="Previous Chord" disabled={previousIndex === undefined || previousIndex === currentChordIndex} className="workspace-secondary w-11 px-0 disabled:opacity-40" onClick={() => previousIndex !== undefined && selectChord(previousIndex)}><SkipBack aria-hidden="true" className="size-5" /></button>
                 {(song || automatic) && <button type="button" className="workspace-secondary w-11 px-0" onClick={restartClick}
                   aria-label={restartLabel} title={restartLabel}>
@@ -1504,35 +1504,35 @@ export function RehearsalCamera({ songs, setlist }: {
                 <button type="button" aria-label="Next Chord" disabled={nextIndex === undefined || nextIndex === currentChordIndex} className="workspace-primary w-11 px-0 sm:w-11 disabled:opacity-40" onClick={() => nextIndex !== undefined && selectChord(nextIndex)}><SkipForward aria-hidden="true" className="size-5" /></button>
               </div>
               {song ? (
-                <div className="flex min-w-min items-center gap-1.5 text-xs text-zinc-300">
+                <div className="flex min-w-min items-center gap-1.5 text-xs text-zinc-300 max-md:col-span-5 max-md:col-start-1 max-md:row-start-3 max-md:min-w-0 max-md:flex-wrap max-md:gap-0.5">
                   {sections.length > 1 ? (
-                    <select aria-label="Jump To Section" title={section?.label} className="workspace-input w-36 min-w-24 truncate px-2" value={step.section}
+                    <select aria-label="Jump To Section" title={section?.label} className="workspace-input w-36 min-w-24 truncate px-2 max-md:w-full max-md:min-w-0" value={step.section}
                       onChange={(event) => selectChord(sections[Number(event.target.value)].start)}>
                       {sections.map(({ label }, index) => <option key={index} value={index}>{label}</option>)}
                     </select>
-                  ) : <span className="min-w-12 truncate">{sections[0]?.label}</span>}
+                  ) : <span className="min-w-12 truncate max-md:min-w-0">{sections[0]?.label}</span>}
                   <span className="shrink-0 tabular-nums">{currentChordIndex + 1} / {progression.length}</span>
                 </div>
-              ) : queueMode && <span className="text-xs text-zinc-300">Queue {currentChordIndex + 1} / {progression.length}</span>}
+              ) : queueMode && <span className="text-xs text-zinc-300 max-md:col-span-5 max-md:col-start-1 max-md:row-start-3">Queue {currentChordIndex + 1} / {progression.length}</span>}
 
-              <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                {song && section && <button ref={sectionPlayButtonRef} type="button" className="workspace-secondary gap-1.5 px-2.5" onClick={() => toggleClick("section")}
+              <div className="ml-auto flex shrink-0 items-center gap-1.5 max-md:contents">
+                {song && section && <button ref={sectionPlayButtonRef} type="button" className="workspace-secondary gap-1.5 px-2.5 max-md:col-span-6 max-md:col-start-1 max-md:row-start-2 max-md:px-1" onClick={() => toggleClick("section")}
                   aria-label={sectionPlayLabel === "Play Section" ? sectionPlayLabel : `${sectionPlayLabel} Section`}
                   aria-keyshortcuts="Space" title={`${sectionPlayLabel} · ${section.label}`}>
                   {playbackMode === "section" && click.status === "playing" ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
                   {sectionPlayLabel}
                 </button>}
-                {mainPlaybackMode !== "section" && <button ref={playButtonRef} type="button" className="workspace-secondary gap-1.5 px-2.5" onClick={() => toggleClick(mainPlaybackMode)}
+                {mainPlaybackMode !== "section" && <button ref={playButtonRef} type="button" className="workspace-secondary gap-1.5 px-2.5 max-md:col-span-6 max-md:col-start-7 max-md:row-start-2 max-md:px-1" onClick={() => toggleClick(mainPlaybackMode)}
                   aria-keyshortcuts="Space" title="Play or Pause (Space)">
                   {playbackMode === mainPlaybackMode && click.status === "playing" ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
                   {playbackLabel(mainPlaybackMode, mainPlaybackMode === "song" ? "Play Whole Song" : mainPlaybackMode === "queue" ? "Start Timed Practice" : "Start Click")}
                 </button>}
-                <button type="button" className="workspace-secondary px-2.5" onClick={() => { click.stop(); setToolDialog("tempo"); }}>
+                <button type="button" className="workspace-secondary px-2.5 max-md:col-span-5 max-md:col-start-6 max-md:row-start-3 max-md:min-w-0 max-md:flex-wrap max-md:gap-x-1 max-md:gap-y-0 max-md:px-1 max-md:text-center" onClick={() => { click.stop(); setToolDialog("tempo"); }}>
                   {song ? "Song Timing" : "Practice Settings"}
                   <span className="text-xs tabular-nums text-zinc-300">{practiceBpm} BPM</span>
                 </button>
-                {song && <button type="button" className={"workspace-secondary px-3 " + (expanded ? "" : "lg:hidden")} onClick={() => setToolDialog("chart")}>Chart</button>}
-                {click.beat && <span aria-live="off" className="rounded-md bg-violet-400/15 px-1.5 py-1 text-center text-xs tabular-nums text-violet-100">
+                {song && <button type="button" className={"workspace-secondary px-3 max-md:col-span-2 max-md:col-start-11 max-md:row-start-3 max-md:px-1 " + (expanded ? "" : "lg:hidden")} onClick={() => setToolDialog("chart")}>Chart</button>}
+                {click.beat && <span aria-live="off" className="rounded-md bg-violet-400/15 px-1.5 py-1 text-center text-xs tabular-nums text-violet-100 max-md:col-span-full">
                   {click.beat.countIn ? `Count-In ${click.beat.bar}/${countInBars} · Beat ${click.beat.index}`
                     : currentPlaybackMode !== "click" && barTiming ? `Bar ${click.beat.bar} · Beat ${click.beat.index}` : `Beat ${click.beat.index}`}
                 </span>}
@@ -1707,7 +1707,7 @@ export function RehearsalCamera({ songs, setlist }: {
               </div>
             </WorkspaceDialog>
           )}
-          {expanded && <ul aria-label="Finger Colors" className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300">
+          {expanded && <ul aria-label="Finger Colors" className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300 max-md:gap-x-2">
             {fingerColors.map(({ number, label, color }) => <li key={number} className="flex items-center gap-1.5">
               <span aria-hidden="true" className="size-2.5 rounded-full" style={{ backgroundColor: color }} /> F{number} · {label}
             </li>)}
@@ -1716,8 +1716,8 @@ export function RehearsalCamera({ songs, setlist }: {
           </ul>}
         </section>
 
-        <aside className={expanded ? "hidden" : "flex min-w-0 flex-col gap-3 lg:self-stretch"} aria-label="Rehearsal Setup">
-          <section className="workspace-panel space-y-2 p-3">
+        <aside className={expanded ? "hidden" : "flex min-w-0 flex-col gap-3 lg:self-stretch max-md:gap-2"} aria-label="Rehearsal Setup">
+          <section className="workspace-panel space-y-2 p-3 max-md:space-y-1">
             <h2 className="font-semibold">{song ? "Song Chords" : queueMode ? "Practice Queue" : "Free Practice"}</h2>
             {!song && queueMode && <div className="flex max-h-40 flex-wrap gap-1.5 overflow-auto" aria-label="Chord Progression">
               {progression.map(({ symbol }, index) => (
@@ -1743,9 +1743,9 @@ export function RehearsalCamera({ songs, setlist }: {
           </section>
           {!song && <PracticeLibraryOverview current={!queueMode ? currentChordKey : undefined} queueLength={queue.length}
             disabled={Boolean(draft)} onPractice={practiceShape} onExpand={() => setToolDialog("library")} />}
-          <section className="workspace-panel space-y-2 p-3" aria-label="Finger Colors">
+          <section className="workspace-panel space-y-2 p-3 max-md:space-y-1" aria-label="Finger Colors">
             <h2 className="text-sm font-semibold">Finger Colors</h2>
-            <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs text-zinc-300">
+            <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs text-zinc-300 max-md:grid-cols-3 max-md:gap-1">
               {fingerColors.map(({ number, label, color }) => (
                 <li key={number} className="flex items-center gap-2">
                   <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />

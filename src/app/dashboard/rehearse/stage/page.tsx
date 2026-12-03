@@ -48,11 +48,11 @@ export default function StageSetlistsPage() {
   const choice = options.find(({ href }) => href === selected) ?? groups[0].options[0] ?? groups[1].options[0];
 
   return (
-    <div className="space-y-5">
-      <Link href="/dashboard/rehearse" className="inline-flex min-h-10 items-center gap-2 text-sm text-zinc-300 hover:text-white">
+    <div className="space-y-5 max-md:space-y-3">
+      <Link href="/dashboard/rehearse" className="inline-flex min-h-10 items-center gap-2 text-sm text-zinc-300 hover:text-white max-md:min-h-11">
         <ArrowLeft aria-hidden="true" className="size-4" /> Rehearse
       </Link>
-      <header className="workspace-panel workspace-hero workspace-hero-art flex min-h-44 items-center sm:min-h-56">
+      <header className="workspace-panel workspace-hero workspace-hero-art flex min-h-44 items-center sm:min-h-56 max-md:min-h-0! max-md:p-4">
         <div className="workspace-header relative sm:max-w-[56%]">
           <div>
             <h1 className="flex items-center gap-3">
@@ -75,7 +75,7 @@ export default function StageSetlistsPage() {
           </>
         )}
         {list.status === "ready" && (choice ? (
-          <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-7">
+          <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-7 max-md:gap-3">
             <div className="min-w-0 space-y-4">
               <label className="grid gap-2 text-sm font-medium">
                 Gig Setlist
@@ -89,12 +89,12 @@ export default function StageSetlistsPage() {
                   ))}
                 </select>
               </label>
-              <div className="workspace-row space-y-3 rounded-2xl border p-4 sm:p-5">
+              <div className="workspace-row space-y-3 rounded-2xl border p-4 sm:p-5 max-md:space-y-2 max-md:p-3!">
                 <p className="flex items-center gap-2 text-sm text-zinc-300">
                   <CalendarDays aria-hidden="true" className="size-4 text-violet-200" /> {formatDate.format(choice.date)}
                 </p>
                 <div>
-                  <h2 className="wrap-break-word text-xl font-bold tracking-tight sm:text-2xl">{choice.title}</h2>
+                  <h2 className="wrap-break-word text-xl font-bold tracking-tight sm:text-2xl max-md:text-lg!">{choice.title}</h2>
                   <p className="mt-1 wrap-break-word text-sm text-zinc-400">{choice.name}</p>
                 </div>
                 <Link href={choice.href} className="workspace-primary min-h-12">
@@ -107,9 +107,9 @@ export default function StageSetlistsPage() {
                 <h2 className="text-sm font-semibold">Setlist Preview</h2>
                 <p className="text-xs tabular-nums text-zinc-400">{choice.songs.length} {choice.songs.length === 1 ? "song" : "songs"}</p>
               </div>
-              <ol className="workspace-row divide-y divide-white/8 rounded-2xl border px-4">
+              <ol className="workspace-row divide-y divide-white/8 rounded-2xl border px-4 max-md:max-h-80 max-md:overflow-y-auto max-md:px-3">
                 {choice.songs.slice(0, 5).map(({ id, song }, index) => (
-                  <li key={id} className="flex items-start gap-3 py-3 text-sm">
+                  <li key={id} className="flex items-start gap-3 py-3 text-sm max-md:gap-2 max-md:py-2">
                     <span aria-hidden="true" className="w-5 shrink-0 tabular-nums text-violet-200">{index + 1}</span>
                     <span className="min-w-0 flex-1 wrap-break-word font-medium">{song.title}</span>
                     {song.key && <span className="max-w-[35%] wrap-break-word text-xs text-zinc-400">{song.key}</span>}

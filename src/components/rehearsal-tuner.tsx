@@ -89,11 +89,11 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
 
   function renderReadout(isCompact: boolean) {
     return (
-      <div className={`space-y-4 rounded-2xl border ${tuned ? "border-emerald-400/35" : "border-violet-400/20"} ${isCompact ? "bg-[#14131e] p-3" : "bg-linear-to-b from-[#25203a] via-[#181627] to-[#101019] p-4 shadow-[inset_0_1px_0_#c4b5fd20] sm:p-6"}`}>
+      <div className={`space-y-4 rounded-2xl border max-md:space-y-2 max-md:p-3! ${tuned ? "border-emerald-400/35" : "border-violet-400/20"} ${isCompact ? "bg-[#14131e] p-3" : "bg-linear-to-b from-[#25203a] via-[#181627] to-[#101019] p-4 shadow-[inset_0_1px_0_#c4b5fd20] sm:p-6"}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium text-zinc-300">Detected Note</p>
-            <p className={`font-bold leading-none tracking-tight tabular-nums ${isCompact ? "mt-1 text-5xl" : "mt-2 text-5xl sm:text-7xl"} ${tuned ? "text-emerald-100" : "text-violet-50"}`}>
+            <p className={`font-bold leading-none tracking-tight tabular-nums max-md:text-4xl! ${isCompact ? "mt-1 text-5xl" : "mt-2 text-5xl sm:text-7xl"} ${tuned ? "text-emerald-100" : "text-violet-50"}`}>
               {midi === null ? "—" : noteName(midi)}
             </p>
             <p className="mt-2 text-xs tabular-nums text-zinc-300">{hz === null ? "— Hz" : `${hz.toFixed(1)} Hz`}</p>
@@ -147,22 +147,22 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
   function renderFullTuner() {
     return (
       <div className="@container">
-        <div className="grid min-w-0 items-start gap-4 @min-[56rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <section className="workspace-panel min-w-0 space-y-5" aria-label="Live Pitch">
+        <div className="grid min-w-0 items-start gap-4 @min-[56rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-md:gap-2">
+          <section className="workspace-panel min-w-0 space-y-5 max-md:flex max-md:flex-col max-md:gap-3 max-md:space-y-0" aria-label="Live Pitch">
             {renderReadout(false)}
             {preset && (
-              <div className="space-y-2.5 border-t border-white/10 pt-4">
+              <div className="space-y-2.5 border-t border-white/10 pt-4 max-md:order-last max-md:pt-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-1">
                   <h3 className="text-sm font-semibold">Target String</h3>
                   <p className="text-xs text-zinc-400">Use Auto or select a string</p>
                 </div>
                 <div className="grid grid-cols-3 gap-2 @min-[32rem]:grid-cols-4">
-                  <button type="button" aria-pressed={targetIndex === null} className="workspace-secondary min-h-14 min-w-0 justify-center px-1.5 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-300/20" onClick={() => setTargetIndex(null)}>Auto</button>
+                  <button type="button" aria-pressed={targetIndex === null} className="workspace-secondary min-h-14 min-w-0 justify-center px-1.5 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-300/20 max-md:min-h-11" onClick={() => setTargetIndex(null)}>Auto</button>
                   {notes.map((note, index) => (
                     <button key={index} type="button"
                       aria-label={`String ${notes.length - index}, ${noteName(note)}`}
                       aria-pressed={targetIndex === index}
-                      className={`workspace-secondary min-h-14 min-w-0 flex-col justify-center gap-0.5 px-1.5 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-300/20 ${targetIndex === null && autoMatch === note ? "border-emerald-300/45" : ""}`}
+                      className={`workspace-secondary min-h-14 min-w-0 flex-col justify-center gap-0.5 px-1.5 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-300/20 max-md:min-h-11 ${targetIndex === null && autoMatch === note ? "border-emerald-300/45" : ""}`}
                       onClick={() => setTargetIndex(index)}
                     >
                       <span className="text-base leading-none">{noteName(note)}</span>
@@ -174,7 +174,7 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
             )}
             {renderMicrophone(false)}
           </section>
-          <section className="workspace-panel min-w-0 space-y-5" aria-label="Tuner Settings">
+          <section className="workspace-panel min-w-0 space-y-5 max-md:space-y-3" aria-label="Tuner Settings">
             <div className="space-y-2.5">
               <h3 className="text-sm font-semibold">Instrument</h3>
               <div className="grid grid-cols-2 gap-2">
@@ -183,7 +183,7 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
                   return (
                     <button key={id} type="button" aria-pressed={instrumentIndex === index}
                       aria-label={`${name}, ${detail}`}
-                      className="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-2.5 py-2 text-left transition-colors hover:border-violet-300/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-200 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-400/15 sm:px-3"
+                      className="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-2.5 py-2 text-left transition-colors hover:border-violet-300/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-200 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-400/15 sm:px-3 max-md:min-h-11"
                       onClick={() => {
                         if (index === instrumentIndex) return;
                         setInstrumentIndex(index);
@@ -207,7 +207,7 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
                 <div className="flex flex-wrap gap-2">
                   {instrument.presets.map(({ name }, index) => (
                     <button key={name} type="button" aria-pressed={presetIndex === index}
-                      className="rounded-lg border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold transition-colors hover:border-violet-300/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-200 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-400/15 aria-pressed:text-violet-100"
+                      className="rounded-lg border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold transition-colors hover:border-violet-300/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-200 aria-pressed:border-violet-300/60 aria-pressed:bg-violet-400/15 aria-pressed:text-violet-100 max-md:min-h-11"
                       onClick={() => {
                         if (index === presetIndex) return;
                         setPresetIndex(index);

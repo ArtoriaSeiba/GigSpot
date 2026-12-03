@@ -96,17 +96,17 @@ export function StageReader({ gigId, setlistId, fromGig }: {
   }
 
   return (
-    <div data-stage-reader className="mx-auto grid h-dvh min-h-[32rem] max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] bg-(--gig-surface-deep) sm:border-x sm:border-(--gig-stroke)">
-      <header className="workspace-hero min-w-0 border-b px-4 pb-3 sm:px-7 sm:pb-5">
-        <div className="flex min-w-0 items-center justify-between gap-2 border-b border-white/8 py-1 sm:py-2">
+    <div data-stage-reader className="mx-auto grid h-dvh min-h-[32rem] max-w-6xl grid-rows-[auto_minmax(0,1fr)_auto] bg-(--gig-surface-deep) sm:border-x sm:border-(--gig-stroke) max-md:min-h-0">
+      <header className="workspace-hero min-w-0 border-b px-4 pb-3 sm:px-7 sm:pb-5 max-md:px-3! max-md:pb-2!">
+        <div className="flex min-w-0 items-center justify-between gap-2 border-b border-white/8 py-1 sm:py-2 max-md:py-0!">
           {exit}
           <p className="min-w-0 truncate text-right text-sm text-zinc-300">{gigTitle} <span className="hidden sm:inline">· {setlist.name}</span></p>
         </div>
-        <div className="grid min-w-0 gap-2 pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,16rem)] sm:items-end sm:gap-4">
+        <div className="grid min-w-0 gap-2 pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,16rem)] sm:items-end sm:gap-4 max-md:gap-1! max-md:pt-2">
           <div className="min-w-0" aria-live="polite" aria-atomic="true">
             <p className="text-xs font-semibold tabular-nums text-violet-200">Song {index + 1} Of {songs.length}</p>
-            <h1 className="mt-1 line-clamp-2 wrap-break-word text-2xl font-bold leading-tight tracking-tight sm:text-4xl">{song.title}</h1>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-zinc-300">
+            <h1 className="mt-1 line-clamp-2 wrap-break-word text-2xl font-bold leading-tight tracking-tight sm:text-4xl max-md:mt-0 max-md:text-xl!">{song.title}</h1>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-zinc-300 max-md:gap-x-2 max-md:text-xs">
               {song.artist && <span className="min-w-0 wrap-break-word">{song.artist}</span>}
               {key && <span className="min-w-0 wrap-break-word font-semibold text-violet-100">{key.label} {key.value}</span>}
               {tempo != null && <span className="tabular-nums">{song.tempo == null ? "Original " : ""}{tempo} BPM</span>}
@@ -122,7 +122,7 @@ export function StageReader({ gigId, setlistId, fromGig }: {
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-col">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-(--gig-stroke) bg-(--gig-surface) px-4 py-1.5 sm:px-7">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-(--gig-stroke) bg-(--gig-surface) px-4 py-1.5 sm:px-7 max-md:gap-x-2 max-md:px-3! max-md:py-1">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <h2 id="stage-chart-title" className="text-sm font-semibold">Chord Chart</h2>
             {preview?.text && capo > 0 && <p className="text-xs font-medium text-violet-200">{writtenKey && `${writtenKey} Shapes · `}Capo {capo}</p>}
@@ -153,7 +153,7 @@ export function StageReader({ gigId, setlistId, fromGig }: {
           </div>
         </div>
         <div ref={chartArea} role="region" aria-labelledby="stage-chart-title" tabIndex={0}
-          className="min-h-0 flex-1 overflow-auto scroll-auto px-4 py-4 sm:px-7"
+          className="min-h-0 flex-1 overflow-auto scroll-auto px-4 py-4 sm:px-7 max-md:px-3! max-md:py-2"
           onWheel={autoscroll.pause}
           onTouchStart={autoscroll.pause}
           onKeyDown={(event) => {
@@ -181,16 +181,16 @@ export function StageReader({ gigId, setlistId, fromGig }: {
         </div>
       </div>
 
-      <footer className="border-t border-(--gig-stroke) bg-(--gig-surface) px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7">
+      <footer className="border-t border-(--gig-stroke) bg-(--gig-surface) px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7 max-md:px-3! max-md:py-2 max-md:pb-[max(.5rem,env(safe-area-inset-bottom))]">
         <div className="flex min-w-0 items-baseline gap-2 text-sm">
           <span className="shrink-0 text-zinc-400">{next ? "Up Next" : "End Of Setlist"}</span>
           {next && <span className="min-w-0 truncate text-violet-100">{next.title}{nextKey && ` · ${nextKey.label} ${nextKey.value}`}</span>}
         </div>
         <nav className="mt-2 grid grid-cols-2 gap-2" aria-label="Setlist Navigation">
-          <button type="button" className="workspace-secondary min-h-12 w-full sm:justify-self-start" disabled={index === 0} onClick={() => showSong(index - 1)}>
+          <button type="button" className="workspace-secondary min-h-12 w-full sm:justify-self-start max-md:min-h-11" disabled={index === 0} onClick={() => showSong(index - 1)}>
             <ArrowLeft aria-hidden="true" className="size-4" /> Previous
           </button>
-          <button type="button" className="workspace-primary min-h-12 w-full sm:justify-self-end" disabled={!next} onClick={() => showSong(index + 1)}>
+          <button type="button" className="workspace-primary min-h-12 w-full sm:justify-self-end max-md:min-h-11" disabled={!next} onClick={() => showSong(index + 1)}>
             Next <ArrowRight aria-hidden="true" className="size-4" />
           </button>
         </nav>

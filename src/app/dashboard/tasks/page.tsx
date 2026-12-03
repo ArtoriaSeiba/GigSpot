@@ -276,7 +276,7 @@ export default function TasksPage() {
               <fieldset className="grid grid-cols-3 gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1 lg:hidden">
                 <legend className="sr-only">Task Status</legend>
                 {statuses.map(({ id, label }) => (
-                  <label key={id} className="relative grid min-h-11 cursor-pointer place-items-center rounded-lg px-1 text-center text-xs font-medium text-zinc-300 has-checked:bg-indigo-500/20 has-checked:text-indigo-100 has-focus-visible:outline-2 has-focus-visible:outline-indigo-300 sm:text-sm">
+                  <label key={id} className="relative grid min-h-11 cursor-pointer place-items-center rounded-lg px-1 text-center text-xs font-medium text-zinc-300 has-checked:bg-indigo-500/20 has-checked:text-indigo-100 has-focus-visible:outline-2 has-focus-visible:outline-indigo-300 sm:text-sm max-md:text-xs!">
                     <input type="radio" name="task-status" value={id} checked={mobileStatus === id} onChange={() => setMobileStatus(id)} className="sr-only" />
                     <span>{label} <span className="text-zinc-400 tabular-nums">({filtered.filter((task) => task.status === id).length})</span></span>
                   </label>
@@ -298,14 +298,14 @@ export default function TasksPage() {
                         <span className="rounded-lg bg-zinc-800 px-2 py-1 text-xs tabular-nums text-zinc-300">{column.length}</span>
                       </div>
                       {column.length === 0 && <p className="py-3 text-sm text-zinc-400">No tasks in this status.</p>}
-                      <ul id={`task-list-${id}`} className="space-y-3">
+                      <ul id={`task-list-${id}`} className="space-y-3 max-md:max-h-80 max-md:overflow-y-auto">
                         {visible.map((task) => {
                           const ids = taskAssigneeIds(task.assignedTo);
                           const canUpdate = isAdmin || ids.includes(userId ?? "");
                           const dueKey = task.dueDate?.slice(0, 10);
                           const dueLabel = id !== "COMPLETED" && dueKey && dueKey < todayKey ? "Overdue" : id !== "COMPLETED" && dueKey === todayKey ? "Due Today" : "Due";
                           return (
-                            <li key={task.id} className="workspace-row space-y-2 rounded-xl border p-3" aria-busy={updating[task.id] || undefined}>
+                            <li key={task.id} className="workspace-row space-y-2 rounded-xl border p-3 max-md:p-3" aria-busy={updating[task.id] || undefined}>
                               <h3 className="break-words font-medium">{task.title}</h3>
                               <p className="break-words text-sm text-zinc-400">{ids.length ? ids.map((id) => memberNames.get(id) ?? "Former or unknown member").join(", ") : "Unassigned"}</p>
                               {dueKey && (

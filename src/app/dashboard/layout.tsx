@@ -51,8 +51,8 @@ export default async function DashboardLayout({
       </aside>
 
       {/* Main Content Area */}
-      <main className="workspace-nav min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div className="workspace-main-content mx-auto min-h-full w-full max-w-[76rem] px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-9">
+      <main className="workspace-nav min-h-0 min-w-0 flex-1 overflow-y-auto max-md:[&:not(:has([data-stage-reader],[data-rehearsal-screen=focus]))]:pb-[calc(4rem+env(safe-area-inset-bottom))] max-md:scroll-pb-20">
+        <div className="workspace-main-content mx-auto min-h-full w-full max-w-[76rem] px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-9 max-md:px-3! max-md:py-3!">
           <div className="workspace-global-alerts"><GlobalAlerts /></div>
           {children}
         </div>

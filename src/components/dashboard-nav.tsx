@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { Briefcase, Calendar, CheckSquare, DollarSign, Guitar, LayoutDashboard, PlayCircle, Settings, User, Users } from "lucide-react";
 
 const groups = [
@@ -58,6 +59,35 @@ export function DashboardNav({ onNavigate }: { onNavigate?: () => void }) {
           })}
         </div>
       ))}
+    </nav>
+  );
+}
+
+const handsetLinks = [
+  { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { href: "/dashboard/gigs", label: "Gigs", icon: Calendar },
+  { href: "/dashboard/repertoire", label: "Repertoire", icon: Guitar },
+  { href: "/dashboard/rehearse", label: "Rehearse", icon: PlayCircle },
+];
+
+export const handsetNavItem = "workspace-nav-link flex-col justify-center gap-0.5 px-0.5 text-[11px]";
+
+export function DashboardBottomNav({ more }: { more: ReactNode }) {
+  const pathname = usePathname();
+
+  return (
+    <nav aria-label="Mobile Dashboard" className="workspace-rail fixed inset-x-0 bottom-0 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 gap-1 border-t px-2 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] md:hidden">
+      {handsetLinks.map(({ href, label, icon: Icon }) => {
+        const isCurrent = pathname === href;
+        const isActive = isCurrent || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+        return (
+          <Link key={href} href={href} aria-current={isCurrent ? "page" : isActive ? "location" : undefined} className={handsetNavItem}>
+            <Icon aria-hidden="true" className="size-[18px] shrink-0" />
+            {label}
+          </Link>
+        );
+      })}
+      {more}
     </nav>
   );
 }

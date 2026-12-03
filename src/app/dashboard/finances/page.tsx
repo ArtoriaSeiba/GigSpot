@@ -173,10 +173,10 @@ export default function FinancesPage() {
           <div className="h-10 w-full lg:w-40 bg-zinc-800/50 rounded-xl"></div>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-md:grid-cols-2 max-md:gap-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="glass-card p-6 rounded-3xl border border-zinc-800/50 bg-zinc-900/20">
-              <div className="flex items-center justify-between mb-4">
+            <div key={i} className="glass-card p-6 rounded-3xl border border-zinc-800/50 bg-zinc-900/20 max-md:p-3 max-md:last:col-span-2">
+              <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
                 <div className="h-4 w-24 bg-zinc-800/50 rounded"></div>
                 <div className="w-8 h-8 rounded-full bg-zinc-800/50"></div>
               </div>
@@ -207,7 +207,7 @@ export default function FinancesPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-fade-in relative">
+    <div className="max-w-7xl mx-auto space-y-6 animate-fade-in relative max-md:space-y-3">
       <header className="workspace-header">
         <div>
           <h1>Finances</h1>
@@ -242,43 +242,43 @@ export default function FinancesPage() {
             {(dismiss) => <TransactionDateFilter range={range} onApply={setRange} dismiss={dismiss} />}
           </WorkspaceFilter>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-medium text-zinc-400">Total Income</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-md:grid-cols-2 max-md:gap-2">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group max-md:p-3 max-md:last:col-span-2">
+            <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
+              <h3 className="text-sm font-medium text-zinc-400 max-md:text-xs">Total Income</h3>
               <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
                 <ArrowUpRight className="w-4 h-4 text-emerald-500" />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-white">${totalIncome.toFixed(2)}</p>
+            <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">${totalIncome.toFixed(2)}</p>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-medium text-zinc-400">Total Expenses</h3>
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group max-md:p-3 max-md:last:col-span-2">
+            <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
+              <h3 className="text-sm font-medium text-zinc-400 max-md:text-xs">Total Expenses</h3>
               <div className="w-8 h-8 rounded-full bg-red-500/10 flex items-center justify-center">
                 <ArrowDownRight className="w-4 h-4 text-red-500" />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-white">${totalExpenses.toFixed(2)}</p>
+            <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">${totalExpenses.toFixed(2)}</p>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-medium text-zinc-400">Net Balance</h3>
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group max-md:p-3 max-md:last:col-span-2">
+            <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
+              <h3 className="text-sm font-medium text-zinc-400 max-md:text-xs">Net Balance</h3>
               <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center">
                 <Wallet className="w-4 h-4 text-indigo-500" />
               </div>
             </div>
-            <p className={`text-3xl font-extrabold ${netBalance >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+            <p className={`text-3xl font-extrabold max-md:wrap-anywhere max-md:text-xl ${netBalance >= 0 ? "text-emerald-400" : "text-red-400"}`}>
               ${netBalance.toFixed(2)}
             </p>
           </motion.div>
         </div>
 
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card rounded-3xl p-6">
-          <h2 className="text-xl font-bold text-white mb-6">Transactions</h2>
-          <div className="workspace-nav space-y-3 max-h-[500px] overflow-y-auto" role="region" aria-label="Transactions" tabIndex={0}>
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card rounded-3xl p-6 max-md:p-3">
+          <h2 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-lg">Transactions</h2>
+          <div className="workspace-nav space-y-3 max-h-[500px] overflow-y-auto max-md:max-h-80 max-md:overflow-y-auto max-md:space-y-2" role="region" aria-label="Transactions" tabIndex={0}>
             {visibleTransactions.length === 0 ? (
               <div className="text-center py-12">
                 <DollarSign className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
@@ -293,7 +293,7 @@ export default function FinancesPage() {
                     <motion.div
                       initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.035 * Math.min(i, 5) }}
                       key={tx.id}
-                      className="flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl bg-black/20 hover:bg-black/40 transition-colors border border-zinc-800 group gap-4"
+                      className="flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl bg-black/20 hover:bg-black/40 transition-colors border border-zinc-800 group gap-4 max-md:gap-1 max-md:p-3"
                     >
                       <div className="flex items-start md:items-center gap-4 flex-1 min-w-0">
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 mt-1 md:mt-0 ${tx.type === 'INCOME' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
@@ -309,7 +309,7 @@ export default function FinancesPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between md:justify-end shrink-0 w-full md:w-auto pl-14 md:pl-0 mt-3 md:mt-0">
+                      <div className="flex items-center justify-between md:justify-end shrink-0 w-full md:w-auto pl-14 md:pl-0 mt-3 md:mt-0 max-md:mt-0 max-md:pl-0">
                         <p className={`font-bold ${tx.type === 'INCOME' ? 'text-emerald-400' : 'text-red-400'}`}>
                           {tx.type === 'INCOME' ? '+' : '-'}${tx.amount.toFixed(2)}
                         </p>
@@ -334,12 +334,12 @@ export default function FinancesPage() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="glass-card rounded-3xl w-full max-w-md p-6 border border-zinc-700/50 shadow-2xl relative"
+            className="glass-card rounded-3xl w-full max-w-md p-6 border border-zinc-700/50 shadow-2xl relative max-md:max-h-[calc(100dvh-1.5rem)] max-md:overflow-y-auto max-md:p-3"
           >
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-4 right-4 text-zinc-400 hover:text-white">
+            <button onClick={() => setIsModalOpen(false)} className="absolute top-4 right-4 text-zinc-400 hover:text-white max-md:top-1 max-md:right-1 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center">
               <X className="w-5 h-5" />
             </button>
-            <h2 className="text-2xl font-bold text-white mb-6">{editingTx ? "Edit Transaction" : "Record Transaction"}</h2>
+            <h2 className="text-2xl font-bold text-white mb-6 max-md:mb-2 max-md:text-lg max-md:pr-11">{editingTx ? "Edit Transaction" : "Record Transaction"}</h2>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {editingPayment ? <p className="text-sm text-violet-200">Gig Payment · Income</p> : <div className="space-y-1.5">
@@ -352,12 +352,12 @@ export default function FinancesPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 ml-1">Amount ($)</label>
-                <input type="number" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none" placeholder="0.00" />
+                <input type="number" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="0.00" />
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 ml-1">Description</label>
-                <input type="text" required value={description} onChange={(e) => setDescription(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none" placeholder="e.g. Gig payout - The Roxy" />
+                <input type="text" required value={description} onChange={(e) => setDescription(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="e.g. Gig payout - The Roxy" />
               </div>
 
               {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}

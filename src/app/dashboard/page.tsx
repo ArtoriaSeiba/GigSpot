@@ -58,7 +58,7 @@ export default function OverviewDashboard() {
   const visibleOpenTasks = openTasks.slice((currentTaskPage - 1) * OPEN_TASKS_PAGE_SIZE, currentTaskPage * OPEN_TASKS_PAGE_SIZE);
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-5 sm:space-y-6 max-md:space-y-3">
       <header className="workspace-header">
         <div>
           <h1>Dashboard</h1>
@@ -75,9 +75,9 @@ export default function OverviewDashboard() {
         <div role="status">
           <span className="sr-only">Loading Dashboard</span>
           <div aria-hidden="true" className="space-y-5 motion-safe:animate-pulse">
-            <div className="workspace-panel h-72" />
+            <div className="workspace-panel h-72 max-md:h-44" />
             <div className="grid grid-cols-3 gap-3">
-              <div className="workspace-panel h-24" /><div className="workspace-panel h-24" /><div className="workspace-panel h-24" />
+              <div className="workspace-panel h-24 max-md:h-16" /><div className="workspace-panel h-24 max-md:h-16" /><div className="workspace-panel h-24 max-md:h-16" />
             </div>
             <div className="workspace-panel h-48" />
           </div>
@@ -99,15 +99,15 @@ export default function OverviewDashboard() {
 
       {data?.hasBand && (
         <>
-          <section className="workspace-panel workspace-hero workspace-hero-art flex min-h-72 flex-col justify-center p-5 sm:p-8 lg:p-9" aria-labelledby="next-gig">
-            <div className="max-w-full space-y-4 sm:max-w-[66%]">
+          <section className="workspace-panel workspace-hero workspace-hero-art flex min-h-72 flex-col justify-center p-5 sm:p-8 lg:p-9 max-md:min-h-0 max-md:p-4!" aria-labelledby="next-gig">
+            <div className="max-w-full space-y-4 sm:max-w-[66%] max-md:space-y-2">
               <h2 id="next-gig" className="workspace-kicker"><span aria-hidden="true" className="size-1.5 rounded-full bg-violet-300" /> Next Gig</h2>
               {nextGig ? (
                 <>
                   <div>
-                    <h3 className="break-words text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">{nextGig.title}</h3>
+                    <h3 className="break-words text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl max-md:text-2xl!">{nextGig.title}</h3>
                     {nextGig.bandId !== activeBandId && <p className="mt-2 break-words text-sm font-semibold text-violet-200">{nextGig.band.name}</p>}
-                    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-200">
+                    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-200 max-md:mt-2 max-md:gap-x-2 max-md:text-xs">
                       <time dateTime={nextGig.date} className="inline-flex items-center gap-2">
                         <Calendar aria-hidden="true" className="size-4 shrink-0 text-violet-300" />
                         {new Date(nextGig.date).toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" })}
@@ -130,7 +130,7 @@ export default function OverviewDashboard() {
                 </>
               ) : (
                 <>
-                  <h3 className="text-3xl font-bold tracking-tight sm:text-4xl">No Upcoming Gigs</h3>
+                  <h3 className="text-3xl font-bold tracking-tight sm:text-4xl max-md:text-xl!">No Upcoming Gigs</h3>
                   <Link href="/dashboard/gigs" className="workspace-primary">View Gigs <ArrowRight aria-hidden="true" className="size-4" /></Link>
                 </>
               )}
@@ -143,14 +143,14 @@ export default function OverviewDashboard() {
               { label: "Songs", value: data.totalStats.songs, icon: Music2, tone: "bg-cyan-400/10 text-cyan-200" },
               { label: "Gear Items", value: data.totalStats.gear, icon: Briefcase, tone: "bg-amber-400/10 text-amber-200" },
             ].map(({ label, value, icon: Icon, tone }) => (
-              <div key={label} className="workspace-panel relative grid gap-2 p-3 sm:gap-1 sm:py-4 sm:pr-4 sm:pl-18">
-                <dt className="text-xs font-medium text-zinc-300 sm:text-sm">
-                  <span className={`mb-2 grid size-8 place-items-center rounded-lg sm:absolute sm:top-4 sm:left-4 sm:mb-0 sm:size-11 sm:rounded-xl ${tone}`}>
+              <div key={label} className="workspace-panel relative grid gap-2 p-3 sm:gap-1 sm:py-4 sm:pr-4 sm:pl-18 max-md:gap-1 max-md:p-2!">
+                <dt className="text-xs font-medium text-zinc-300 sm:text-sm max-md:text-xs!">
+                  <span className={`mb-2 grid size-8 place-items-center rounded-lg sm:absolute sm:top-4 sm:left-4 sm:mb-0 sm:size-11 sm:rounded-xl max-md:static! max-md:mb-1! max-md:size-7! ${tone}`}>
                     <Icon aria-hidden="true" className="size-4 sm:size-5" />
                   </span>
                   {label}
                 </dt>
-                <dd className="text-xl font-semibold leading-none tabular-nums sm:text-2xl">{value}</dd>
+                <dd className="text-xl font-semibold leading-none tabular-nums sm:text-2xl max-md:text-lg!">{value}</dd>
               </div>
             ))}
           </dl>
@@ -166,7 +166,7 @@ export default function OverviewDashboard() {
               {openTasks.length === 0 ? (
                 <p className="py-3 text-sm text-zinc-400">{activeBand?.role === "ADMIN" ? "No open tasks for this band." : "No open tasks assigned to you in this band."}</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-2 max-md:max-h-80 max-md:overflow-y-auto">
                   {visibleOpenTasks.map((task) => (
                     <li key={task.id} className="workspace-row flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5">
                       <div className="min-w-0 flex-1 basis-36">
@@ -197,7 +197,7 @@ export default function OverviewDashboard() {
                   <Plus aria-hidden="true" className="size-5" />
                 </button>
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-2 max-md:max-h-80 max-md:overflow-y-auto">
                 {data.bands.map((band) => (
                   <li key={band.id} className="workspace-row flex min-w-0 items-center gap-3 rounded-xl border p-3">
                     <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-violet-400/12 font-semibold text-violet-200">{band.name.charAt(0).toUpperCase()}</span>

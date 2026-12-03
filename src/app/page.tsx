@@ -26,7 +26,7 @@ export default function Home() {
     <div className="workspace-shell min-h-screen overflow-hidden selection:bg-violet-500/30">
       {/* --- NAVBAR --- */}
       <nav className="fixed top-0 inset-x-0 z-50 bg-black/50 backdrop-blur-md border-b border-white/5">
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between max-md:h-14 max-md:px-3">
           <GigSpotBrand />
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
             <Link href="#features" className="hover:text-white transition-colors">Features</Link>
@@ -40,7 +40,7 @@ export default function Home() {
             <Link href="/register" className="text-sm font-bold bg-white text-black px-5 py-2.5 rounded-full hover:bg-zinc-200 transition-colors hidden sm:block">
               Get Started
             </Link>
-            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="md:hidden text-zinc-400 hover:text-white">
+            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="md:hidden text-zinc-400 hover:text-white max-md:grid max-md:size-11 max-md:place-items-center">
               {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
@@ -68,15 +68,15 @@ export default function Home() {
         </AnimatePresence>
       </nav>
 
-      <section className="px-4 pt-29 pb-12 sm:px-6 lg:pt-32 lg:pb-16">
+      <section className="px-4 pt-29 pb-12 sm:px-6 lg:pt-32 lg:pb-16 max-md:px-3! max-md:pt-20 max-md:pb-8">
         <motion.div
           initial="hidden"
           animate="visible"
           variants={staggerContainer}
-          className="workspace-panel workspace-hero workspace-hero-art mx-auto flex min-h-[30rem] max-w-7xl items-center p-6 sm:p-10 lg:p-14"
+          className="workspace-panel workspace-hero workspace-hero-art mx-auto flex min-h-[30rem] max-w-7xl items-center p-6 sm:p-10 lg:p-14 max-md:min-h-0 max-md:p-4!"
         >
-          <div className="max-w-full space-y-6 sm:max-w-[68%]">
-            <motion.h1 variants={fadeIn} className="max-w-[17ch] text-4xl font-bold leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-7xl">
+          <div className="max-w-full space-y-6 sm:max-w-[68%] max-md:space-y-3">
+            <motion.h1 variants={fadeIn} className="max-w-[17ch] text-4xl font-bold leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-7xl max-md:text-3xl!">
               The Workspace For <span className="text-violet-200">Independent Musicians.</span>
             </motion.h1>
             <motion.p variants={fadeIn} className="max-w-[45ch] text-base leading-relaxed text-zinc-200 sm:text-lg">
@@ -86,21 +86,21 @@ export default function Home() {
               <Link href="/register" className="workspace-primary">
                 Start For Free <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
-              <Link href="#features" className="workspace-secondary w-full sm:w-fit">Explore Features</Link>
+              <Link href="#features" className="workspace-secondary w-full sm:w-fit max-md:w-auto!">Explore Features</Link>
             </motion.div>
           </div>
         </motion.div>
       </section>
 
       {/* --- FEATURES GRID --- */}
-      <section id="features" className="py-24 bg-zinc-950 relative border-y border-white/5">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center mb-20">
-            <h2 className="text-3xl md:text-5xl font-bold text-white mb-6">Everything You Need To Own The Stage.</h2>
-            <p className="text-lg text-zinc-400 max-w-2xl mx-auto">We built GigSpot to replace the 5 different apps your band currently uses to barely stay organized.</p>
+      <section id="features" className="py-24 bg-zinc-950 relative border-y border-white/5 max-md:py-8">
+        <div className="max-w-7xl mx-auto px-6 max-md:px-3">
+          <div className="text-center mb-20 max-md:mb-4">
+            <h2 className="text-3xl md:text-5xl font-bold text-white mb-6 max-md:mb-2 max-md:text-2xl">Everything You Need To Own The Stage.</h2>
+            <p className="text-lg text-zinc-400 max-w-2xl mx-auto max-md:text-sm">We built GigSpot to replace the 5 different apps your band currently uses to barely stay organized.</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-md:grid-cols-2 max-md:gap-2">
             {[
               {
                 icon: <CalendarSync className="w-6 h-6 text-indigo-400" />,
@@ -133,12 +133,12 @@ export default function Home() {
                 desc: "Drag and drop songs to build setlists in seconds. Add BPMs, keys, and transition notes for the whole band."
               }
             ].map((feature, i) => (
-              <div key={i} className="glass-card p-8 rounded-3xl group hover:bg-white/[0.02] transition-colors border border-white/5">
-                <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+              <div key={i} className="glass-card p-8 rounded-3xl group hover:bg-white/[0.02] transition-colors border border-white/5 max-md:p-3">
+                <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform max-md:mb-2 max-md:size-9">
                   {feature.icon}
                 </div>
-                <h3 className="text-xl font-bold text-white mb-3">{feature.title}</h3>
-                <p className="text-sm text-zinc-400 leading-relaxed">
+                <h3 className="text-xl font-bold text-white mb-3 max-md:mb-1 max-md:text-base">{feature.title}</h3>
+                <p className="text-sm text-zinc-400 leading-relaxed max-md:text-xs">
                   {feature.desc}
                 </p>
               </div>
@@ -148,15 +148,15 @@ export default function Home() {
       </section>
 
       {/* --- WORKFLOW --- */}
-      <section id="workflow" className="py-24 relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex flex-col lg:flex-row items-center gap-16">
-            <div className="lg:w-1/2 space-y-8">
-              <h2 className="text-3xl md:text-5xl font-bold text-white leading-tight">
+      <section id="workflow" className="py-24 relative overflow-hidden max-md:py-8">
+        <div className="max-w-7xl mx-auto px-6 max-md:px-3">
+          <div className="flex flex-col lg:flex-row items-center gap-16 max-md:gap-4">
+            <div className="lg:w-1/2 space-y-8 max-md:space-y-3">
+              <h2 className="text-3xl md:text-5xl font-bold text-white leading-tight max-md:text-2xl">
                 From Booking To Encore, <br />We&apos;ve Got You Covered.
               </h2>
               
-              <div className="space-y-6 pt-4">
+              <div className="space-y-6 pt-4 max-md:space-y-2 max-md:pt-0">
                 {[
                   "Create a gig and invite your bandmates.",
                   "Build a dynamic setlist and attach stage plots.",
@@ -167,7 +167,7 @@ export default function Home() {
                     <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold shrink-0 mt-0.5">
                       {i + 1}
                     </div>
-                    <p className="text-lg text-zinc-300">{step}</p>
+                    <p className="text-lg text-zinc-300 max-md:text-sm">{step}</p>
                   </div>
                 ))}
               </div>
@@ -183,12 +183,12 @@ export default function Home() {
                       <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
                       <div className="w-3 h-3 rounded-full bg-green-500/80" />
                     </div>
-                    <div className="mx-auto bg-black/50 px-32 py-1.5 rounded-md text-xs text-zinc-500 font-mono">gigspot.app/dashboard</div>
+                    <div className="mx-auto bg-black/50 px-32 py-1.5 rounded-md text-xs text-zinc-500 font-mono max-md:min-w-0 max-md:truncate max-md:px-2">gigspot.app/dashboard</div>
                   </div>
-                  <div className="p-6">
+                  <div className="p-6 max-md:p-3">
                     <div className="flex justify-between items-end mb-6">
                       <div>
-                        <h4 className="text-xl font-bold text-white">Upcoming Gigs</h4>
+                        <h4 className="text-xl font-bold text-white max-md:text-base">Upcoming Gigs</h4>
                         <p className="text-xs text-zinc-500">Next 30 days</p>
                       </div>
                       <div className="px-3 py-1 bg-cyan-500/20 text-cyan-400 text-xs font-bold rounded-full">3 Confirmed</div>
@@ -221,13 +221,13 @@ export default function Home() {
       </section>
 
       {/* --- TESTIMONIALS --- */}
-      <section id="testimonials" className="py-24 bg-zinc-950 border-y border-white/5">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold text-white">Built By Musicians, For Musicians.</h2>
+      <section id="testimonials" className="py-24 bg-zinc-950 border-y border-white/5 max-md:py-8">
+        <div className="max-w-7xl mx-auto px-6 max-md:px-3">
+          <div className="text-center mb-16 max-md:mb-4">
+            <h2 className="text-3xl md:text-5xl font-bold text-white max-md:text-2xl">Built By Musicians, For Musicians.</h2>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-md:grid-cols-2 max-md:gap-2">
             {[
               {
                 quote: "GigSpot completely eliminated the confusion of text thread setlists. We literally load in, look at the dashboard, and rock out.",
@@ -245,9 +245,9 @@ export default function Home() {
                 role: "Drummer (Always late)"
               }
             ].map((t, i) => (
-              <div key={i} className="glass-card p-8 rounded-3xl relative">
-                <Star className="w-8 h-8 text-yellow-500/20 absolute top-6 right-6" />
-                <p className="mb-6 text-zinc-300 italic">&ldquo;{t.quote}&rdquo;</p>
+              <div key={i} className="glass-card p-8 rounded-3xl relative max-md:p-3 max-md:last:col-span-2">
+                <Star className="w-8 h-8 text-yellow-500/20 absolute top-6 right-6 max-md:right-2 max-md:top-2 max-md:size-5" />
+                <p className="mb-6 text-zinc-300 italic max-md:mb-2 max-md:text-xs">&ldquo;{t.quote}&rdquo;</p>
                 <div>
                   <p className="font-bold text-white">{t.author}</p>
                   <p className="text-xs text-indigo-400">{t.role}</p>
@@ -259,14 +259,14 @@ export default function Home() {
       </section>
 
       {/* --- CTA SECTION --- */}
-      <section className="py-32 relative overflow-hidden">
+      <section className="py-32 relative overflow-hidden max-md:py-8">
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-indigo-900/20" />
         <div className="max-w-4xl mx-auto px-6 relative z-10 text-center">
-          <h2 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight">Ready To Rock?</h2>
-          <p className="text-xl text-zinc-400 mb-10">Stop managing spreadsheets. Start managing your music.</p>
+          <h2 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight max-md:mb-2 max-md:text-2xl">Ready To Rock?</h2>
+          <p className="text-xl text-zinc-400 mb-10 max-md:mb-4 max-md:text-sm">Stop managing spreadsheets. Start managing your music.</p>
           <Link 
             href="/register" 
-            className="inline-flex items-center justify-center gap-2 px-10 py-5 bg-white text-black font-black rounded-full hover:scale-105 active:scale-95 transition-transform shadow-[0_0_40px_-10px_rgba(255,255,255,0.3)] text-lg"
+            className="inline-flex items-center justify-center gap-2 px-10 py-5 bg-white text-black font-black rounded-full hover:scale-105 active:scale-95 transition-transform shadow-[0_0_40px_-10px_rgba(255,255,255,0.3)] text-lg max-md:min-h-11 max-md:px-4 max-md:py-2 max-md:text-sm"
           >
             Create Your Free Account
             <ArrowRight className="w-5 h-5" />
@@ -276,7 +276,7 @@ export default function Home() {
       </section>
 
       {/* --- FOOTER --- */}
-      <footer className="border-t border-white/10 bg-black py-12">
+      <footer className="border-t border-white/10 bg-black py-12 max-md:py-4">
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
           <GigSpotBrand />
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-zinc-400">

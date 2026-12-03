@@ -251,8 +251,8 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
     <form onSubmit={submit} onInvalidCapture={(event) => {
       if (event.target instanceof HTMLElement) event.target.closest("details")?.setAttribute("open", "");
     }} className="space-y-4">
-      <fieldset disabled={busy} className="min-w-0 space-y-4">
-        <section className="space-y-3 rounded-2xl border border-white/10 p-4">
+      <fieldset disabled={busy} className="min-w-0 space-y-4 max-md:space-y-3">
+        <section className="space-y-3 rounded-2xl border border-white/10 p-4 max-md:p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">{mode === "selected" ? "Selected Recording" : mode === "manual" ? "Song Details" : "Find A Recording"}</h3>
             <button type="button" className="rounded px-1 py-1 text-sm font-medium text-violet-200 hover:underline" onClick={mode === "search" ? enterManually : changeRecording}>
@@ -286,7 +286,7 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
                 setSearchAttempt((attempt) => attempt + 1);
               }}>Try Again</button>}
               {Boolean(search.matches?.length) && (
-                <ul className="max-h-60 divide-y divide-white/10 overflow-auto rounded-xl border border-white/10">
+                <ul className="max-h-60 divide-y divide-white/10 overflow-auto rounded-xl border border-white/10 max-md:max-h-none max-md:overflow-visible">
                   {search.matches?.map((match) => (
                     <li key={match.id}>
                       <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-3 px-3 py-2 text-left hover:bg-violet-400/10 focus-visible:bg-violet-400/10" onClick={() => void applyRecording(match)}>

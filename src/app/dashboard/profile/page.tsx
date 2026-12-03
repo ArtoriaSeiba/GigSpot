@@ -121,25 +121,25 @@ export default function ProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto space-y-8 animate-pulse relative px-2 pb-24">
+      <div className="max-w-5xl mx-auto space-y-8 animate-pulse relative px-2 pb-24 max-md:space-y-4 max-md:px-0 max-md:pb-0">
         <header className="mb-8">
-          <div className="h-10 bg-zinc-800/50 rounded-lg w-64 mb-3"></div>
-          <div className="h-4 bg-zinc-800/50 rounded-lg w-96"></div>
+          <div className="h-10 bg-zinc-800/50 rounded-lg w-64 mb-3 max-md:h-6 max-md:w-40"></div>
+          <div className="h-4 bg-zinc-800/50 rounded-lg w-96 max-md:max-w-full"></div>
         </header>
 
-        <div className="space-y-16 mt-8">
+        <div className="space-y-16 mt-8 max-md:space-y-4 max-md:mt-3">
           {/* Cover Photo Skeleton */}
           <div className="glass-card rounded-[2rem] border border-zinc-800/50 relative mb-12">
-            <div className="h-64 md:h-80 w-full bg-zinc-800/30 rounded-[2rem]"></div>
-            <div className="absolute -bottom-10 left-8 md:left-12">
-              <div className="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-zinc-800/50 border-4 border-zinc-900"></div>
+            <div className="h-64 md:h-80 w-full bg-zinc-800/30 rounded-[2rem] max-md:h-32"></div>
+            <div className="absolute -bottom-10 left-8 md:left-12 max-md:-bottom-3 max-md:left-3">
+              <div className="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-zinc-800/50 border-4 border-zinc-900 max-md:size-16"></div>
             </div>
           </div>
 
           {/* Basic Info Skeleton */}
-          <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800/50">
+          <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800/50 max-md:p-3">
             <div className="h-7 bg-zinc-800/50 rounded-lg w-48 mb-6"></div>
-            <div className="space-y-6">
+            <div className="space-y-6 max-md:space-y-3">
               <div className="space-y-2">
                 <div className="h-3 bg-zinc-800/50 rounded w-24"></div>
                 <div className="h-12 bg-zinc-800/30 rounded-xl w-full"></div>
@@ -152,7 +152,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Contact & Availability Skeleton */}
-          <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800/50">
+          <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800/50 max-md:p-3">
             <div className="h-7 bg-zinc-800/50 rounded-lg w-48 mb-6"></div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
@@ -171,7 +171,7 @@ export default function ProfilePage() {
           </div>
           
           {/* My bands Skeleton */}
-          <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800/50">
+          <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800/50 max-md:p-3">
             <div className="h-7 bg-zinc-800/50 rounded-lg w-32 mb-6"></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => (
@@ -185,7 +185,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in relative px-2 pb-24">
+    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in relative px-2 pb-24 max-md:space-y-4 max-md:px-0 max-md:pb-0">
       <header className="workspace-header">
         <div>
           <h1>My Profile</h1>
@@ -202,11 +202,11 @@ export default function ProfilePage() {
             setLoadAttempt((attempt) => attempt + 1);
           }}>Try Again</button>
         </div>
-      ) : <form onSubmit={handleSave} className="space-y-16 mt-8">
+      ) : <form onSubmit={handleSave} className="space-y-16 mt-8 max-md:space-y-4 max-md:mt-3">
         
         {/* Cover Photo */}
         <div className="glass-card rounded-[2rem] border border-zinc-800 overflow-visible relative group mb-12">
-          <div className="h-64 md:h-80 w-full bg-zinc-900 relative rounded-[2rem] overflow-hidden">
+          <div className="h-64 md:h-80 w-full bg-zinc-900 relative rounded-[2rem] overflow-hidden max-md:h-32">
             {coverImage ? (
               <Image src={coverImage} alt="Cover" fill unoptimized className="object-cover" />
             ) : (
@@ -216,8 +216,8 @@ export default function ProfilePage() {
               </div>
             )}
             
-            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
-              <button type="button" onClick={() => coverInputRef.current?.click()} className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl backdrop-blur-md font-bold transition-colors">
+            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4 max-md:inset-auto max-md:top-2 max-md:right-2 max-md:gap-1 max-md:bg-transparent max-md:opacity-100">
+              <button type="button" onClick={() => coverInputRef.current?.click()} className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl backdrop-blur-md font-bold transition-colors max-md:min-h-11 max-md:px-3 max-md:py-2 max-md:text-xs">
                 Upload Cover Photo
               </button>
               {coverImage && (
@@ -230,23 +230,23 @@ export default function ProfilePage() {
           </div>
           
           {/* Avatar overlay */}
-          <div className="absolute -bottom-10 left-8 md:left-12 flex items-end">
+          <div className="absolute -bottom-10 left-8 md:left-12 flex items-end max-md:-bottom-3 max-md:left-3">
             <div className="relative group/avatar">
-              <div className="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-zinc-950 border-4 border-zinc-900 overflow-hidden relative shadow-2xl">
+              <div className="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-zinc-950 border-4 border-zinc-900 overflow-hidden relative shadow-2xl max-md:size-16 max-md:overflow-visible">
                 {image ? (
-                  <Image src={image} alt="Profile" fill unoptimized className="object-cover" />
+                  <Image src={image} alt="Profile" fill unoptimized className="object-cover max-md:rounded-[inherit]" />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 bg-zinc-900">
+                  <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 bg-zinc-900 max-md:rounded-[inherit]">
                     <ImageIcon className="w-8 h-8 opacity-50" />
                   </div>
                 )}
                 
-                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-                  <button type="button" onClick={() => avatarInputRef.current?.click()} className="text-xs text-white font-bold bg-white/20 px-3 py-2 rounded-lg backdrop-blur-sm">
+                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 max-md:inset-auto max-md:left-full max-md:bottom-0 max-md:ml-2 max-md:flex-row max-md:gap-1 max-md:bg-transparent max-md:opacity-100">
+                  <button type="button" onClick={() => avatarInputRef.current?.click()} className="text-xs text-white font-bold bg-white/20 px-3 py-2 rounded-lg backdrop-blur-sm max-md:min-h-11 max-md:whitespace-nowrap">
                     Change Photo
                   </button>
                   {image && (
-                    <button type="button" disabled={isSaving} onClick={() => removeImage("avatar")} className="text-xs text-red-300 font-bold bg-red-500/20 hover:bg-red-500/40 px-3 py-2 rounded-lg backdrop-blur-sm">
+                    <button type="button" disabled={isSaving} onClick={() => removeImage("avatar")} className="text-xs text-red-300 font-bold bg-red-500/20 hover:bg-red-500/40 px-3 py-2 rounded-lg backdrop-blur-sm max-md:min-h-11">
                       Remove
                     </button>
                   )}
@@ -258,16 +258,16 @@ export default function ProfilePage() {
         </div>
 
         {/* Basic Info */}
-        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800">
-          <h3 className="text-xl font-bold text-white mb-6">Basic Information</h3>
-          <div className="space-y-6">
+        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800 max-md:p-3">
+          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Basic Information</h3>
+          <div className="space-y-6 max-md:space-y-3">
             <div className="space-y-2">
               <label className="text-xs font-bold text-zinc-500 ml-1">Full Name</label>
               <input 
                 type="text" 
                 value={name} 
                 onChange={(e) => setName(e.target.value)}
-                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none" 
+                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
                 placeholder="John Doe" 
               />
             </div>
@@ -278,7 +278,7 @@ export default function ProfilePage() {
                 type="email" 
                 value={email} 
                 disabled
-                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-zinc-400 outline-none opacity-50 cursor-not-allowed bg-black/20" 
+                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-zinc-400 outline-none opacity-50 cursor-not-allowed bg-black/20 max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
               />
               <p className="text-xs text-zinc-500 ml-1">Email address is linked to your login and cannot be changed.</p>
             </div>
@@ -286,8 +286,8 @@ export default function ProfilePage() {
         </div>
 
         {/* Contact & Availability */}
-        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800">
-          <h3 className="text-xl font-bold text-white mb-6">Contact & Details</h3>
+        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800 max-md:p-3">
+          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Contact & Details</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <label className="text-xs font-bold text-zinc-500 ml-1 flex items-center gap-2">
@@ -297,7 +297,7 @@ export default function ProfilePage() {
                 type="tel"
                 value={phone} 
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none" 
+                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
                 placeholder="+1 (555) 000-0000" 
               />
             </div>
@@ -310,7 +310,7 @@ export default function ProfilePage() {
                 type="text"
                 value={bio} 
                 onChange={(e) => setBio(e.target.value)}
-                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none" 
+                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
                 placeholder="Bassist, 10 years experience..." 
               />
             </div>
@@ -323,7 +323,7 @@ export default function ProfilePage() {
                 rows={3}
                 value={availability} 
                 onChange={(e) => setAvailability(e.target.value)}
-                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none resize-none" 
+                className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none resize-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
                 placeholder="E.g., I'm usually free on weekends, but busy every Tuesday night." 
               />
             </div>
@@ -331,8 +331,8 @@ export default function ProfilePage() {
         </div>
 
         {/* My bands */}
-        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800">
-          <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
+        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800 max-md:p-3">
+          <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2 max-md:mb-2 max-md:text-base">
             <Music2 className="w-5 h-5 text-cyan-400" /> My Bands
           </h3>
           {bands.length === 0 ? (
@@ -352,7 +352,7 @@ export default function ProfilePage() {
         </div>
 
         {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}
-        <div className="flex justify-end pt-4">
+        <div className="flex justify-end pt-4 max-md:sticky max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:rounded-xl max-md:border max-md:border-(--gig-stroke) max-md:bg-(--gig-surface-deep) max-md:p-2">
           <button 
             type="submit" disabled={isSaving} 
             className="workspace-primary"

@@ -118,7 +118,7 @@ export default function RepertoirePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       <header className="workspace-header">
         <div>
           <h1>Repertoire</h1>
@@ -127,7 +127,7 @@ export default function RepertoirePage() {
         {isAdmin && <button type="button" className="workspace-primary shrink-0" onClick={() => openEditor(null)}><Plus aria-hidden="true" className="size-5" /> Add Song</button>}
       </header>
 
-      <section className="workspace-panel space-y-4" aria-label="Band Songs">
+      <section className="workspace-panel space-y-4 max-md:space-y-2" aria-label="Band Songs">
         {library.status === "loading" && <p role="status" className="text-sm text-zinc-400">Loading Repertoire…</p>}
         {library.status === "error" && (
           <>
@@ -164,11 +164,11 @@ export default function RepertoirePage() {
               <p role="status" className="py-1 text-sm tabular-nums text-zinc-400">{results.length} {results.length === 1 ? "song" : "songs"}{query.trim() && ` of ${songs.length}`}</p>
             </div>
             {results.length === 0 && <p className="text-sm text-zinc-300">No matching songs. Try another title or artist.</p>}
-            <ul className="divide-y divide-zinc-800">
+            <ul className="divide-y divide-zinc-800 max-md:max-h-80 max-md:overflow-y-auto">
               {results.map((song) => (
                 <li key={song.id}>
                   <button type="button" aria-haspopup="dialog" aria-label={`View Song Details for ${song.title}`}
-                    className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2 py-3 text-left transition-colors hover:bg-violet-400/8 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto]"
+                    className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2 py-3 text-left transition-colors hover:bg-violet-400/8 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto] max-md:grid-cols-[minmax(0,1fr)_auto]! max-md:gap-x-2 max-md:py-2 max-md:min-h-11"
                     onClick={() => setViewing(song)}
                   >
                     <span className="min-w-0">
@@ -176,12 +176,12 @@ export default function RepertoirePage() {
                       {song.artist && <span className="block wrap-break-word text-sm text-zinc-400">{song.artist}</span>}
                     </span>
                     {(song.key || song.tempo !== null) && (
-                      <span className="col-start-1 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-xs tabular-nums text-zinc-400 sm:col-start-2 sm:row-start-1 sm:text-sm">
+                      <span className="col-start-1 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-xs tabular-nums text-zinc-400 sm:col-start-2 sm:row-start-1 sm:text-sm max-md:col-start-1! max-md:row-start-2! max-md:text-xs!">
                         {song.key && <span className="wrap-break-word">Key {song.key}</span>}
                         {song.tempo !== null && <span>{song.tempo} BPM</span>}
                       </span>
                     )}
-                    <ChevronRight aria-hidden="true" className="col-start-2 row-start-1 size-5 text-zinc-500 group-hover:text-violet-200 sm:col-start-3" />
+                    <ChevronRight aria-hidden="true" className="col-start-2 row-start-1 size-5 text-zinc-500 group-hover:text-violet-200 sm:col-start-3 max-md:col-start-2!" />
                   </button>
                 </li>
               ))}

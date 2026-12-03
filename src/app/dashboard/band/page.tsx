@@ -190,16 +190,16 @@ export default function BandManagementPage() {
 
   if (error && members.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto py-12 text-center">
+      <div className="max-w-6xl mx-auto py-12 text-center max-md:p-3">
         <ShieldAlert className="w-16 h-16 text-red-500 mx-auto mb-4" />
-        <h2 className="text-2xl font-bold text-white mb-2">Access Denied</h2>
+        <h2 className="text-2xl font-bold text-white mb-2 max-md:text-lg">Access Denied</h2>
         <p className="text-zinc-400">{error}</p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 animate-fade-in relative">
+    <div className="max-w-7xl mx-auto space-y-8 animate-fade-in relative max-md:space-y-3">
       <header className="workspace-header">
         <div>
           <h1>Band Team</h1>
@@ -218,7 +218,7 @@ export default function BandManagementPage() {
 
       <motion.div
         initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-        className="glass-card rounded-3xl p-4 md:p-6"
+        className="glass-card rounded-3xl p-4 md:p-6 max-md:p-3"
       >
         {/* Desktop Table */}
         <div className="hidden lg:block overflow-x-auto">
@@ -313,18 +313,18 @@ export default function BandManagementPage() {
         </div>
 
         {/* Mobile Cards */}
-        <div className="lg:hidden space-y-4">
+        <div className="lg:hidden space-y-4 max-md:space-y-2 max-md:max-h-80 max-md:overflow-y-auto">
           <AnimatePresence>
             {members.map((member, i) => (
               <motion.div
                 initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}
                 key={member.id}
-                className="flex flex-col p-4 rounded-2xl bg-black/20 hover:bg-black/40 transition-colors border border-zinc-800 gap-3"
+                className="flex flex-col p-4 rounded-2xl bg-black/20 hover:bg-black/40 transition-colors border border-zinc-800 gap-3 max-md:gap-2 max-md:p-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h4 className="font-bold text-zinc-200 text-lg leading-tight">{member.user.name || "Unknown Musician"}</h4>
-                    <p className="text-sm text-zinc-400 mt-0.5">{member.user.email}</p>
+                    <h4 className="font-bold text-zinc-200 text-lg leading-tight max-md:wrap-anywhere max-md:text-base">{member.user.name || "Unknown Musician"}</h4>
+                    <p className="text-sm text-zinc-400 mt-0.5 max-md:wrap-anywhere max-md:text-xs">{member.user.email}</p>
                     {member.user.phone && (
                       <p className="text-xs text-emerald-400 mt-0.5">{member.user.phone}</p>
                     )}
@@ -383,9 +383,9 @@ export default function BandManagementPage() {
       {bandRole === "ADMIN" && pendingInvites.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
-          className="glass-card rounded-3xl p-4 md:p-6"
+          className="glass-card rounded-3xl p-4 md:p-6 max-md:p-3"
         >
-          <h2 className="text-xl md:text-2xl font-bold text-white mb-4">Pending Account Invites</h2>
+          <h2 className="text-xl md:text-2xl font-bold text-white mb-4 max-md:mb-2 max-md:text-lg">Pending Account Invites</h2>
 
           {/* Desktop Table */}
           <div className="hidden lg:block overflow-x-auto">
@@ -422,9 +422,9 @@ export default function BandManagementPage() {
           </div>
 
           {/* Mobile Cards */}
-          <div className="lg:hidden space-y-3">
+          <div className="lg:hidden space-y-3 max-md:space-y-2 max-md:max-h-80 max-md:overflow-y-auto">
             {pendingInvites.map((invite) => (
-              <div key={invite.id} className="flex flex-col p-4 rounded-2xl bg-black/20 hover:bg-black/40 transition-colors border border-zinc-800 gap-3">
+              <div key={invite.id} className="flex flex-col p-4 rounded-2xl bg-black/20 hover:bg-black/40 transition-colors border border-zinc-800 gap-3 max-md:gap-2 max-md:p-3">
                 <p className="text-sm font-medium text-zinc-300">{invite.email}</p>
                 <div className="flex items-center justify-between pt-2 border-t border-zinc-800/50 mt-1">
                   <span className={`px-2.5 py-1 rounded text-xs font-bold tracking-wider ${
@@ -451,16 +451,16 @@ export default function BandManagementPage() {
       {/* Edit Modal */}
       {editingMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="glass-card rounded-3xl w-full max-w-lg p-6 border border-zinc-700/50 shadow-2xl relative">
-            <button onClick={() => setEditingMember(null)} className="absolute top-4 right-4 text-zinc-400 hover:text-white">
+          <div className="glass-card rounded-3xl w-full max-w-lg p-6 border border-zinc-700/50 shadow-2xl relative max-md:max-h-[calc(100dvh-1.5rem)] max-md:overflow-y-auto max-md:p-3">
+            <button onClick={() => setEditingMember(null)} className="absolute top-4 right-4 text-zinc-400 hover:text-white max-md:top-1 max-md:right-1 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center">
               <X className="w-5 h-5" />
             </button>
-            <h2 className="text-2xl font-bold text-white mb-6">Edit Member</h2>
+            <h2 className="text-2xl font-bold text-white mb-6 max-md:mb-2 max-md:text-lg max-md:pr-11">Edit Member</h2>
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 ml-1">Member Name</label>
-                <input type="text" disabled value={editingMember.user.name || editingMember.user.email || ""} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none opacity-50" />
+                <input type="text" disabled value={editingMember.user.name || editingMember.user.email || ""} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none opacity-50 max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" />
               </div>
 
               <div className="space-y-1.5">
@@ -469,14 +469,14 @@ export default function BandManagementPage() {
                   type="text"
                   value={editInstrument}
                   onChange={(e) => setEditInstrument(e.target.value)}
-                  className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none"
+                  className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
                   placeholder="e.g. lead guitar, drums, bass, vocals"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 ml-1">Access Level</label>
-                <select value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark]">
+                <select value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
                   <option value="MUSICIAN">Musician (Read-Only Access To Gigs/Gear)</option>
                   <option value="ADMIN">Admin (Can Schedule Gigs & Modify Gear)</option>
                 </select>

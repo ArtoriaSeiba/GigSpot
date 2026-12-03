@@ -164,6 +164,17 @@
     }
   }
 
+  @variant max-md {
+    /* Mobile uses the same workspace surfaces with smaller spacing and type. */
+    .workspace-header { @apply gap-2; }
+    .workspace-header h1 { @apply text-xl leading-tight; }
+    .workspace-panel { @apply p-3; }
+    .workspace-primary,
+    .workspace-secondary,
+    .workspace-danger { @apply px-3 py-2 text-xs; }
+    .workspace-input { @apply text-base; }
+  }
+
   @media (width < 40rem) {
     .workspace-hero-art::before {
       inset-inline-start: 18%;
