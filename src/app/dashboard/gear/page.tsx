@@ -17,6 +17,18 @@ type GearItem = {
   assignedTo: string | null;
 };
 
+const gearCategories = [
+  { value: "Instrument", label: "Instrument" },
+  { value: "PA System", label: "PA System" },
+  { value: "Cables/Misc", label: "Cables & accessories" },
+  { value: "Lighting", label: "Lighting" },
+];
+
+function findGearCategory(type: string) {
+  const key = type.trim().toLowerCase();
+  return gearCategories.find(({ value }) => value.toLowerCase() === key);
+}
+
 type GearMember = { user: { name: string | null; email: string | null } };
 type GearRoster = { status: "loading" | "error" } | { status: "ready"; names: string[] };
 
@@ -44,7 +56,7 @@ export default function GearInventoryPage() {
     if (item) {
       setEditingGear(item);
       setName(item.name);
-      setType(item.type);
+      setType(findGearCategory(item.type)?.value ?? item.type);
       setCondition(item.condition || "Good");
       setAssignedTo(item.assignedTo || "");
     } else {
@@ -207,7 +219,7 @@ export default function GearInventoryPage() {
                     </div>
                     <div className="mb-2 max-md:mb-1">
                       <span className="px-2.5 py-1 rounded bg-zinc-900/80 text-xs font-semibold text-zinc-400 border border-zinc-800 max-md:inline-block max-md:max-w-full max-md:wrap-anywhere max-md:px-1.5">
-                        {item.type.toLowerCase() === "pa system" ? "PA System" : item.type.toLowerCase() === "cables/misc" ? "Cables & accessories" : item.type}
+                        {findGearCategory(item.type)?.label ?? item.type}
                       </span>
                     </div>
 
@@ -244,14 +256,12 @@ export default function GearInventoryPage() {
                 <input id="gear-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="Fender Stratocaster" />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2 sm:gap-4">
                 <div className="space-y-1.5">
                   <label htmlFor="gear-category" className="text-xs font-medium text-zinc-300 ml-1">Category</label>
                   <select id="gear-category" value={type} onChange={(e) => setType(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
-                    <option value="Instrument">Instrument</option>
-                    <option value="PA System">PA System</option>
-                    <option value="Cables/Misc">Cables &amp; accessories</option>
-                    <option value="Lighting">Lighting</option>
+                    {!findGearCategory(type) && <option value={type}>{type} (current)</option>}
+                    {gearCategories.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </div>
                 <div className="space-y-1.5">

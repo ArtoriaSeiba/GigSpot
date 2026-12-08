@@ -42,6 +42,7 @@ export function usePracticeClick() {
       else await session.context.resume();
       if (run.current !== session) return;
       session.status = pausing ? "paused" : "playing";
+      setError("");
       setStatus(session.status);
     } catch {
       if (run.current === session) setError("Could not change playback. Try again.");
@@ -54,6 +55,18 @@ export function usePracticeClick() {
     timing?: { sections: ClickSection[]; loop?: boolean }) {
     if (run.current) return;
     setError("");
+    const sections = timing?.sections ?? [{ beatsPerBar: 4 }];
+    const invalidSections = !sections.length || sections.some(({ beatsPerBar, length, beatTicks }, index) => (
+      !Number.isInteger(beatsPerBar) || beatsPerBar < 1 ||
+      (beatTicks !== undefined && beatTicks !== 2 && beatTicks !== 4) ||
+      (length === undefined ? index < sections.length - 1 :
+        !Number.isFinite(length) || length <= 0 || !Number.isInteger(length * 2))
+    ));
+    if (!Number.isFinite(bpm) || bpm <= 0 || !Number.isInteger(countInBars) || countInBars < 0 || invalidSections) {
+      setError("Check the tempo, count-in and section timing, then try again.");
+      return;
+    }
+
     let session: ClickSession | undefined;
     try {
       const context = new AudioContext();
@@ -66,7 +79,7 @@ export function usePracticeClick() {
       active.status = "playing";
       const duration = 60 / bpm / 4;
       const first = context.currentTime + 0.065;
-      const { limit, at: positionAt } = practiceClickTimeline(timing?.sections ?? [{ beatsPerBar: 4 }], countInBars, timing?.loop ?? false);
+      const { limit, at: positionAt } = practiceClickTimeline(sections, countInBars, timing?.loop ?? false);
       let scheduled = 0;
       let shown = -1;
       function schedule() {

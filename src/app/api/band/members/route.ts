@@ -6,6 +6,7 @@ import type { BandInvite, Prisma } from "@prisma/client";
 
 
 import { getBandContext } from "@/lib/band-context";
+import { normalizeEmail } from "@/lib/password-reset";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -42,7 +43,12 @@ export async function PUT(req: Request) {
   if (!currentUserContext) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   try {
-    const { memberId, role, instrument } = await req.json();
+    const { memberId, role, instrument } = (await req.json().catch(() => null)) ?? {};
+    if (typeof memberId !== "string" || !memberId || memberId.length > 191 ||
+        (role !== undefined && role !== "ADMIN" && role !== "MUSICIAN") ||
+        (instrument != null && (typeof instrument !== "string" || instrument.length > 191))) {
+      return NextResponse.json({ error: "Check the member, role and instrument." }, { status: 400 });
+    }
 
     const targetMember = await prisma.bandMember.findUnique({
       where: { id: memberId }
@@ -68,7 +74,7 @@ export async function PUT(req: Request) {
     // Admins can change anyone's instrument, or users can change their own
     if (instrument !== undefined) {
       if (currentUserContext.bandRole === "ADMIN" || targetMember.userId === session.user.id) {
-        updateData.instrument = instrument;
+        updateData.instrument = instrument?.trim() || null;
       } else {
         return NextResponse.json({ error: "Cannot change another member's instrument" }, { status: 403 });
       }
@@ -97,9 +103,13 @@ export async function POST(req: Request) {
   if (!adminContext) return NextResponse.json({ error: "Forbidden - Admins only" }, { status: 403 });
 
   try {
-    const { email, role } = await req.json();
+    const body = await req.json().catch(() => null);
+    const email = normalizeEmail(body?.email);
+    const role = body?.role;
 
-    if (!email) return NextResponse.json({ error: "Email is required" }, { status: 400 });
+    if (!email || (role !== undefined && role !== "ADMIN" && role !== "MUSICIAN")) {
+      return NextResponse.json({ error: "Enter a valid email and role." }, { status: 400 });
+    }
 
     const targetUser = await prisma.user.findUnique({
       where: { email }
@@ -154,9 +164,13 @@ export async function DELETE(req: Request) {
   if (!adminContext) return NextResponse.json({ error: "Forbidden - Admins only" }, { status: 403 });
 
   try {
-    const { userId, inviteId } = await req.json();
+    const { userId, inviteId } = (await req.json().catch(() => null)) ?? {};
+    if ((typeof userId !== "string" || !userId || userId.length > 191) &&
+        (typeof inviteId !== "string" || !inviteId || inviteId.length > 191)) {
+      return NextResponse.json({ error: "Provide a member or invite." }, { status: 400 });
+    }
 
-    if (inviteId) {
+    if (typeof inviteId === "string" && inviteId.length > 0 && inviteId.length <= 191) {
       // Delete a pending invite
       await prisma.bandInvite.deleteMany({
         where: { id: inviteId, bandId: adminContext.bandId }
@@ -164,7 +178,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ success: true });
     }
 
-    if (userId) {
+    if (typeof userId === "string" && userId.length > 0 && userId.length <= 191) {
       if (userId === session.user.id) {
         return NextResponse.json({ error: "You cannot remove yourself" }, { status: 400 });
       }
@@ -190,9 +204,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ success: true });
     }
 
-    return NextResponse.json({ error: "Provide userId or inviteId" }, { status: 400 });
-
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ error: "Provide a member or invite." }, { status: 400 });
   } catch (error) {
     console.error("Remove error", error);
     return NextResponse.json({ error: "Failed to remove member" }, { status: 500 });

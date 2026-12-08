@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatGigDate } from "@/lib/gig-calendar";
+import { formatGigDate, gigDateKey } from "@/lib/gig-calendar";
 import { ArrowLeft, ArrowRight, CalendarDays, ListMusic } from "lucide-react";
 import { workspaceRequest } from "@/lib/workspace-requests";
 
@@ -20,7 +20,7 @@ export default function StageSetlistsPage() {
   const [list, setList] = useState<List>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState("");
-  const [now] = useState(Date.now);
+  const [today] = useState(() => gigDateKey(new Date()));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,8 +42,8 @@ export default function StageSetlistsPage() {
     songs: setlist.songs,
   }))) : [];
   const groups = [
-    { name: "Upcoming Gigs", options: options.filter(({ date }) => date.getTime() >= now) },
-    { name: "Past Gigs", options: options.filter(({ date }) => date.getTime() < now).reverse() },
+    { name: "Upcoming Gigs", options: options.filter(({ date }) => gigDateKey(date) >= today) },
+    { name: "Past Gigs", options: options.filter(({ date }) => gigDateKey(date) < today).reverse() },
   ];
   const choice = options.find(({ href }) => href === selected) ?? groups[0].options[0] ?? groups[1].options[0];
 

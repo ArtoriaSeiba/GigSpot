@@ -5,6 +5,8 @@ import { bandRoleLabel } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { Bell, CheckCheck, X, ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { workspaceErrorMessage, workspaceMutation } from "@/lib/workspace-requests";
 
 type Invite = {
   id: string;
@@ -32,11 +34,13 @@ function displayNotificationTitle(title: string) {
 }
 
 function getNotificationHref(notif: NotificationItem): string {
-  const text = `${notif.title} ${notif.message}`.toLowerCase();
+  const title = notif.title.toLowerCase();
+  if (title.startsWith("new gig:")) return "/dashboard/gigs";
+  const text = title.split(":")[0];
+  if (/\b(finance|paid|payout|expense|payment)\b/.test(text)) return "/dashboard/finances";
   if (text.includes("task")) return "/dashboard/tasks";
   if (text.includes("gig") || text.includes("setlist") || text.includes("schedule")) return "/dashboard/gigs";
   if (text.includes("gear") || text.includes("equipment")) return "/dashboard/gear";
-  if (text.includes("finance") || text.includes("paid") || text.includes("payout")) return "/dashboard/finances";
   if (text.includes("band") || text.includes("role") || text.includes("member")) return "/dashboard/band";
   return "/dashboard";
 }
@@ -66,28 +70,20 @@ export function GlobalAlerts() {
   }, []);
 
   const markNotificationRead = async (notifId: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== notifId));
     try {
-      await fetch("/api/notifications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notifId })
-      });
-    } catch (e) {
-      console.error(e);
+      await workspaceMutation("/api/notifications", "PATCH", { notifId }, "Could not dismiss the alert. Try again.");
+      setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+    } catch (error) {
+      toast.error(workspaceErrorMessage(error, "Could not dismiss the alert. Try again."));
     }
   };
 
   const handleMarkAllRead = async () => {
-    setNotifications([]);
     try {
-      await fetch("/api/notifications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markAll: true })
-      });
-    } catch (e) {
-      console.error(e);
+      await workspaceMutation("/api/notifications", "PATCH", { markAll: true }, "Could not dismiss the alerts. Try again.");
+      setNotifications([]);
+    } catch (error) {
+      toast.error(workspaceErrorMessage(error, "Could not dismiss the alerts. Try again."));
     }
   };
 
@@ -99,19 +95,11 @@ export function GlobalAlerts() {
 
   const handleInviteResponse = async (inviteId: string, action: "accept" | "decline") => {
     try {
-      const res = await fetch("/api/invites", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inviteId, action })
-      });
-      if (res.ok) {
-        setInvites(invites.filter((inv) => inv.id !== inviteId));
-        if (action === "accept") {
-          window.location.reload();
-        }
-      }
-    } catch (e) {
-      console.error(e);
+      await workspaceMutation("/api/invites", "POST", { inviteId, action }, "Could not respond to the invite. Try again.");
+      setInvites((prev) => prev.filter((inv) => inv.id !== inviteId));
+      if (action === "accept") window.location.reload();
+    } catch (error) {
+      toast.error(workspaceErrorMessage(error, "Could not respond to the invite. Try again."));
     }
   };
 
@@ -169,30 +157,25 @@ export function GlobalAlerts() {
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            onClick={() => handleNotificationClick(notif)}
-            className="bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-cyan-500/40 rounded-2xl p-4 flex items-start justify-between gap-4 w-full shadow-lg backdrop-blur-md cursor-pointer transition-colors group"
+            className="group flex w-full min-w-0 items-start gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 shadow-lg transition-colors hover:border-cyan-500/40 hover:bg-zinc-900 focus-within:border-cyan-500/40"
           >
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shrink-0 mt-0.5">
-                <Bell className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-white font-semibold text-sm flex items-center gap-2">
+            <button type="button" onClick={() => void handleNotificationClick(notif)}
+              className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-xl p-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300">
+              <span className="mt-0.5 shrink-0 rounded-xl border border-cyan-500/20 bg-cyan-500/10 p-2 text-cyan-400">
+                <Bell aria-hidden="true" className="size-4" />
+              </span>
+              <span className="min-w-0 break-words">
+                <span className="block text-sm font-semibold text-white">
                   {displayNotificationTitle(notif.title)}
-                  <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all" />
-                </h3>
-                <p className="text-zinc-400 text-xs mt-0.5">{notif.message}</p>
-              </div>
-            </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                markNotificationRead(notif.id);
-              }}
-              title="Dismiss"
-              className="text-zinc-500 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-colors shrink-0"
-            >
-              <X className="w-4 h-4" />
+                  <ArrowRight aria-hidden="true" className="ml-2 inline size-3.5 text-zinc-500 transition-colors group-hover:text-cyan-400" />
+                </span>
+                <span className="mt-0.5 block text-xs text-zinc-400">{notif.message}</span>
+              </span>
+            </button>
+            <button type="button" onClick={() => void markNotificationRead(notif.id)}
+              aria-label={"Dismiss " + displayNotificationTitle(notif.title)}
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300">
+              <X aria-hidden="true" className="size-4" />
             </button>
           </motion.div>
         ))}

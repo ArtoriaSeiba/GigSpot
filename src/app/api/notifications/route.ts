@@ -34,9 +34,9 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const { notifId, markAll } = await req.json();
+    const { notifId, markAll } = (await req.json().catch(() => null)) ?? {};
 
-    if (markAll) {
+    if (markAll === true) {
       await prisma.notification.updateMany({
         where: { userId: session.user.id, isRead: false },
         data: { isRead: true }
@@ -44,7 +44,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: true });
     }
 
-    if (!notifId) {
+    if (typeof notifId !== "string" || !notifId || notifId.length > 191) {
       return NextResponse.json({ error: "Notification ID required" }, { status: 400 });
     }
 
@@ -67,16 +67,16 @@ export async function DELETE(req: Request) {
   }
 
   try {
-    const { notifId, clearAll } = await req.json();
+    const { notifId, clearAll } = (await req.json().catch(() => null)) ?? {};
 
-    if (clearAll) {
+    if (clearAll === true) {
       await prisma.notification.deleteMany({
         where: { userId: session.user.id }
       });
       return NextResponse.json({ success: true });
     }
 
-    if (!notifId) {
+    if (typeof notifId !== "string" || !notifId || notifId.length > 191) {
       return NextResponse.json({ error: "Notification ID required" }, { status: 400 });
     }
 

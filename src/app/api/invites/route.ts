@@ -26,45 +26,36 @@ export async function POST(req: Request) {
   if (!session?.user?.id || !session?.user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const { inviteId, action } = await req.json();
+    const { inviteId, action } = (await req.json().catch(() => null)) ?? {};
 
-    if (!inviteId || !["accept", "decline"].includes(action)) {
+    if (typeof inviteId !== "string" || !inviteId || inviteId.length > 191 || (action !== "accept" && action !== "decline")) {
       return NextResponse.json({ error: "Invalid request parameters" }, { status: 400 });
     }
 
-    // Verify invite exists and belongs to the user
-    const invite = await prisma.bandInvite.findUnique({
-      where: { id: inviteId }
-    });
+    const { id: userId, email } = session.user;
+    const outcome = await prisma.$transaction(async (tx) => {
+      const invite = await tx.bandInvite.findFirst({ where: { id: inviteId, email } });
+      if (!invite) return null;
 
-    if (!invite || invite.email !== session.user.email) {
-      return NextResponse.json({ error: "Invite not found or access denied" }, { status: 404 });
-    }
+      const claimed = await tx.bandInvite.deleteMany({ where: { id: invite.id, email } });
+      if (!claimed.count) return null;
 
-    if (action === "accept") {
-      // Check if user is already a member
-      const existingMember = await prisma.bandMember.findUnique({
-        where: { userId_bandId: { userId: session.user.id, bandId: invite.bandId } }
-      });
-
-      if (!existingMember) {
-        // Add user to the band
-        await prisma.bandMember.create({
-          data: {
-            userId: session.user.id,
-            bandId: invite.bandId,
-            bandRole: invite.role
-          }
+      if (action === "accept") {
+        await tx.bandMember.upsert({
+          where: { userId_bandId: { userId, bandId: invite.bandId } },
+          create: { userId, bandId: invite.bandId, bandRole: invite.role },
+          update: {},
         });
       }
-    }
-
-    // Whether accepted or declined, we delete the invite
-    await prisma.bandInvite.delete({
-      where: { id: invite.id }
+      return invite.bandId;
     });
 
-    return NextResponse.json({ success: true });
+    if (!outcome) return NextResponse.json({ error: "Invite not found or access denied" }, { status: 404 });
+    const response = NextResponse.json({ success: true });
+    if (action === "accept") {
+      response.cookies.set("activeBandId", outcome, { path: "/", maxAge: 31536000, sameSite: "lax" });
+    }
+    return response;
   } catch (error) {
     console.error("Process invite error", error);
     return NextResponse.json({ error: "Failed to process invite" }, { status: 500 });
