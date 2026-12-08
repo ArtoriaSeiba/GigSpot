@@ -76,7 +76,7 @@ export function StageReader({ gigId, setlistId, fromGig }: {
               <button type="button" className="workspace-secondary" onClick={() => {
                 setState({ status: "loading" });
                 setAttempt((value) => value + 1);
-              }}>Try Again</button>
+              }}>Try again</button>
             </>
           )}
         </section>

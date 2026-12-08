@@ -33,7 +33,7 @@
 
 .kicker {
   color: var(--room-ink, #f3b65b);
-  font: 650 .68rem/1.35 var(--font-geist-mono, ui-monospace), monospace;
+  font: 650 .68rem/1.35 var(--show-mono);
   letter-spacing: .105em;
   text-transform: uppercase;
 }
@@ -183,6 +183,7 @@
 
 .playback {
   flex: none;
+  container: playback / inline-size;
   border: 1px solid var(--gig-stroke);
   border-radius: .75rem;
   background: var(--gig-surface-deep);
@@ -191,9 +192,9 @@
 
 .controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: .625rem .5rem;
+  gap: .625rem;
 }
 
 .chordStrip,
@@ -207,6 +208,7 @@
 
 .chordStrip {
   flex-wrap: wrap;
+  gap: .5rem clamp(.75rem, 2cqi, 1.75rem);
   color: var(--gig-muted);
   line-height: 1.22;
 }
@@ -218,7 +220,7 @@
 }
 
 .chordStrip > div {
-  flex: 1 1 3rem;
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -239,8 +241,16 @@
 }
 
 .transport {
-  justify-content: flex-end;
-  gap: .25rem;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  width: 100%;
+}
+
+.playActions > .transport {
+  min-height: 0;
 }
 
 .transport > button {
@@ -248,12 +258,8 @@
   min-height: 2.75rem;
 }
 
-.songProgress,
-.playActions {
-  grid-column: 1 / -1;
-}
-
 .songProgress {
+  grid-column: 1 / -1;
   font-size: .75rem;
   color: var(--gig-muted);
 }
@@ -262,8 +268,59 @@
   max-width: 14rem;
 }
 
+.playActions {
+  border-top: 1px solid var(--gig-stroke);
+  padding-top: .625rem;
+}
+
 .playActions > button {
-  flex: 1 1 8rem;
+  flex: 1 1 7rem;
+  width: auto;
+}
+
+@container playback (min-width: 38rem) {
+  .playback[data-song="false"] .controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+
+  .playback[data-song="false"] .playActions {
+    border-top: 0;
+    border-inline-start: 1px solid var(--gig-stroke);
+    padding: 0 0 0 .75rem;
+    justify-content: flex-end;
+  }
+
+  .playback[data-song="false"] .playActions > button { flex: 0 1 auto; }
+  .playback[data-song="false"] .previous { display: block; }
+  .playback[data-song="false"] .transport {
+    width: auto;
+    border-inline-end: 1px solid var(--gig-stroke);
+    padding-inline-end: .625rem;
+    margin-inline-end: .25rem;
+  }
+}
+
+@container playback (min-width: 52rem) {
+  .playback[data-song="true"] .controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .playback[data-song="true"] .playActions {
+    border-top: 0;
+    border-inline-start: 1px solid var(--gig-stroke);
+    padding: 0 0 0 .75rem;
+    justify-content: flex-end;
+  }
+
+  .playback[data-song="true"] .playActions > button { flex: 0 1 auto; }
+  .playback[data-song="true"] .previous { display: block; }
+  .playback[data-song="true"] .transport {
+    width: auto;
+    border-inline-end: 1px solid var(--gig-stroke);
+    padding-inline-end: .625rem;
+    margin-inline-end: .25rem;
+  }
 }
 
 .playActions > span {
@@ -279,8 +336,7 @@
 }
 
 .module,
-.legend,
-.queuePanel {
+.legend {
   min-width: 0;
   padding: .875rem;
 }
@@ -294,30 +350,102 @@
   font-weight: 700;
 }
 
-.quickShapes,
-.libraryButtons {
+.quickShapes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .375rem;
 }
 
-.libraryButtons {
-  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
-  max-height: 12rem;
-  overflow: auto;
+.libraryLayout {
+  display: grid;
+  gap: .75rem;
 }
 
-.libraryButtons > button {
-  min-height: 2.75rem;
-}
-
+.libraryPanel,
 .queuePanel {
+  min-width: 0;
   display: grid;
   align-content: start;
   gap: .75rem;
+  padding: .875rem;
   border: 1px solid var(--gig-stroke);
-  border-radius: .75rem;
-  background: var(--gig-surface-deep);
+  border-radius: .875rem;
+  background: rgb(255 255 255 / .02);
+}
+
+.libraryHeading,
+.queueHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .375rem .75rem;
+}
+
+.libraryHeading h3 {
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.libraryHeading span {
+  color: var(--gig-muted, #a1a1aa);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.libraryButtons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(4.4rem, 100%), 1fr));
+  grid-auto-rows: minmax(2.75rem, auto);
+  gap: .375rem;
+  max-height: 9rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: .125rem;
+}
+
+.libraryButtons > button,
+.libraryActions > button {
+  overflow-wrap: anywhere;
+}
+
+.libraryPreview {
+  background: radial-gradient(ellipse at 50% 42%, rgb(243 182 91 / .075), transparent 74%), rgb(255 255 255 / .02);
+}
+
+.libraryDiagram {
+  display: block;
+  width: min(100%, 15.75rem);
+  margin-inline: auto;
+}
+
+.libraryActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.queueItems {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: .375rem;
+  max-height: 10rem;
+  overflow: auto;
+}
+
+@media (min-width: 640px) {
+  .libraryLayout {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+
+  .libraryButtons {
+    grid-auto-rows: minmax(2.75rem, max-content);
+    max-height: 19rem;
+  }
+
+  .queuePanel {
+    grid-column: 1 / -1;
+  }
 }
 
 .legend {
@@ -395,17 +523,8 @@
     grid-template-rows: max-content max-content minmax(0, 1fr);
   }
 
-  .playActions > button {
-    flex: 0 1 auto;
-  }
 }
 
-@media (min-width: 86rem) {
-  .previous {
-    display: block;
-    color: var(--gig-muted);
-  }
-}
 
 
 .rotateHint { display: none; }
@@ -439,16 +558,8 @@
     padding-inline: .45rem;
     font-size: .72rem;
   }
-  .console:not([data-rehearsal-screen="inline"]) .controls {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: .25rem .45rem;
-  }
-  .console:not([data-rehearsal-screen="inline"]) .songProgress { grid-row: 2; }
-  .console:not([data-rehearsal-screen="inline"]) .playActions {
-    grid-column: 3;
-    grid-row: 1;
-    gap: .25rem;
-  }
+  .console:not([data-rehearsal-screen="inline"]) .controls { gap: .35rem .5rem; }
+  .console:not([data-rehearsal-screen="inline"]) .playActions > .transport { width: auto; }
   .console:not([data-rehearsal-screen="inline"]) .playActions > button {
     flex: 0 1 auto;
     width: auto;
@@ -457,4 +568,91 @@
   }
   .console:not([data-rehearsal-screen="inline"]) .currentChord { font-size: 1.5rem; }
   .fullscreenLegend { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+}
+
+.consoleHeader[hidden],
+.playback[hidden] {
+  display: none;
+}
+
+.console[data-controls-hidden="true"] :global(.rehearsal-viewport) {
+  min-height: 0;
+}
+
+.focusDock {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: max(.65rem, env(safe-area-inset-right));
+  inset-block-end: max(.65rem, env(safe-area-inset-bottom));
+  max-width: calc(100% - 1.3rem);
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .25rem;
+  border: 1px solid var(--gig-stroke);
+  border-radius: .8rem;
+  background: rgb(16 15 19 / 90%);
+}
+
+.focusDock button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  justify-content: center;
+  padding-inline: .6rem;
+  white-space: nowrap;
+  font-size: .75rem;
+}
+
+.focusChord {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline: .35rem;
+  color: var(--room-ink);
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.sectionProgress {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: .65rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--gig-stroke);
+}
+.sectionPicker {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+}
+.sectionPicker select { flex: 1; min-width: 0; max-width: 22rem; }
+.progressGroup {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  color: var(--gig-muted);
+  font-size: .75rem;
+}
+.progressTrack {
+  flex: 1;
+  min-width: 0;
+  height: .3rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--gig-stroke);
+  color: #f3b65b;
+}
+.progressTrack::-webkit-progress-bar { background: var(--gig-stroke); }
+.progressTrack::-webkit-progress-value { background: #f3b65b; border-radius: 999px; }
+.progressTrack::-moz-progress-bar { background: #f3b65b; border-radius: 999px; }
+@container playback (min-width: 38rem) {
+  .sectionProgress { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1.5rem; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .console:not([data-rehearsal-screen="inline"]) .sectionProgress { padding-top: .35rem; gap: .5rem; }
 }

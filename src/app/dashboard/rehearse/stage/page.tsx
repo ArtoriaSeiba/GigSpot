@@ -71,7 +71,7 @@ export default function StageSetlistsPage() {
             <button type="button" className="workspace-secondary" onClick={() => {
               setList({ status: "loading" });
               setAttempt((current) => current + 1);
-            }}>Try Again</button>
+            }}>Try again</button>
           </>
         )}
         {list.status === "ready" && (choice ? (

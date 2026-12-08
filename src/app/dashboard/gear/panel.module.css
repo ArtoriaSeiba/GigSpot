@@ -1,0 +1,43 @@
+.roadCase {
+  border-color: var(--gig-stroke);
+  background-image: linear-gradient(132deg, #221d20, transparent 56%), var(--gig-card);
+}
+.rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  margin-bottom: 1rem;
+  padding: .4rem 1.45rem;
+  border: 1px solid #594531;
+  border-radius: .55rem;
+  background: linear-gradient(110deg, #352820, #211c21 80%);
+  color: #ffe1ae;
+}
+.rail h2 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  font: 700 .75rem var(--show-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.rail::before, .rail::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  width: .36rem;
+  aspect-ratio: 1;
+  border: 1px solid #906b45;
+  border-radius: 50%;
+  background: #2b211d;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rail::before { inset-inline-start: .55rem; }
+.rail::after { inset-inline-end: .55rem; }
+
+@media (max-width: 47.99rem) {
+  .rail { margin-bottom: .55rem; }
+}

@@ -7,6 +7,8 @@ import toast from "react-hot-toast";
 import { WorkspaceDialog, useWorkspaceConfirm } from "@/components/workspace-dialog";
 import { WorkspaceRequestError, workspaceErrorMessage, workspaceMutation, workspaceRequest, type BandRole } from "@/lib/workspace-requests";
 
+import styles from "./panel.module.css";
+
 type GearItem = {
   id: string;
   name: string;
@@ -138,7 +140,7 @@ export default function GearInventoryPage() {
             className="workspace-primary shrink-0"
           >
             <Plus className="w-5 h-5" />
-            Add Item
+            Add gear
           </motion.button>
         )}
       </header>
@@ -146,7 +148,7 @@ export default function GearInventoryPage() {
       {loadError ? (
         <div className="workspace-panel">
           <p role="alert">Could not load gear.</p>
-          <button type="button" className="workspace-secondary mt-3" onClick={refreshGear}>Try Again</button>
+          <button type="button" className="workspace-secondary mt-3" onClick={refreshGear}>Try again</button>
         </div>
       ) : isLoading ? (
         <div className="glass-card rounded-3xl p-6 mt-8 animate-pulse max-md:mt-0 max-md:p-3">
@@ -170,7 +172,10 @@ export default function GearInventoryPage() {
           </div>
         </div>
       ) : (
-        <div className="glass-card rounded-3xl p-6 max-md:p-3">
+        <section className={`workspace-panel ${styles.roadCase}`} aria-labelledby="gear-inventory-heading">
+          <header className={styles.rail}>
+            <h2 id="gear-inventory-heading"><Briefcase aria-hidden="true" className="size-4" /> Equipment</h2>
+          </header>
           {gearItems.length === 0 ? (
             <div className="text-center py-12">
               <div className="w-16 h-16 bg-zinc-900/50 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-zinc-800">
@@ -196,20 +201,20 @@ export default function GearInventoryPage() {
                         <button aria-label={`Delete ${item.name}`} onClick={() => handleDelete(item.id)} className="p-1.5 rounded-lg bg-zinc-900/80 text-zinc-400 hover:text-red-400 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center"><Trash2 className="w-4 h-4" /></button>
                       </div>
                     )}
-                    <div aria-hidden="true" className="setroom-roadcase-tag"><Briefcase className="size-4" /> KIT {String(index + 1).padStart(2, "0")}</div>
+                    <div aria-hidden="true" className="setroom-roadcase-tag"><Briefcase className="size-3.5" /> KIT {String(index + 1).padStart(2, "0")}</div>
                     <div className="mb-2 min-w-0">
                       <h3 className="text-lg font-bold text-zinc-100 max-md:wrap-anywhere max-md:text-sm">{item.name}</h3>
                     </div>
-                    <div className="mb-4 max-md:mb-1">
+                    <div className="mb-2 max-md:mb-1">
                       <span className="px-2.5 py-1 rounded bg-zinc-900/80 text-xs font-semibold text-zinc-400 border border-zinc-800 max-md:inline-block max-md:max-w-full max-md:wrap-anywhere max-md:px-1.5">
-                        {item.type.toLowerCase() === "pa system" ? "PA System" : item.type}
+                        {item.type.toLowerCase() === "pa system" ? "PA System" : item.type.toLowerCase() === "cables/misc" ? "Cables & accessories" : item.type}
                       </span>
                     </div>
 
-                    <div className="space-y-2 mt-4 text-sm border-t border-zinc-800/50 pt-3 max-md:mt-1 max-md:pt-2 max-md:text-xs">
+                    <div className="space-y-1.5 mt-2 text-sm border-t border-zinc-800/50 pt-3 max-md:mt-1 max-md:pt-2 max-md:text-xs">
                       <div className="flex items-center justify-between text-zinc-400 max-md:flex-wrap max-md:gap-x-2 max-md:wrap-anywhere">
                         <span className="flex items-center gap-2">
-                          {item.condition === "Needs Repair" ? <AlertTriangle className="w-4 h-4 text-red-400" /> : <ShieldCheck className="w-4 h-4 text-emerald-400" />}
+                          {item.condition === "Needs Repair" ? <AlertTriangle className="w-4 h-4 text-red-400" /> : <ShieldCheck className="w-4 h-4 text-zinc-300" />}
                           Condition
                         </span>
                         <span className={item.condition === "Needs Repair" ? "text-red-400 font-medium" : "text-emerald-400 font-medium"}>
@@ -226,12 +231,12 @@ export default function GearInventoryPage() {
               </AnimatePresence>
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {/* Add Gear Modal */}
       {isModalOpen && (
-        <WorkspaceDialog title={editingGear ? "Edit Gear" : "Log New Gear"} busy={isSubmitting} onDismiss={() => setIsModalOpen(false)}>
+        <WorkspaceDialog title={editingGear ? "Edit gear" : "Add gear"} busy={isSubmitting} onDismiss={() => setIsModalOpen(false)}>
             <form onSubmit={handleAddGear} className="space-y-4">
               {formError && <p role="alert" className="text-sm text-red-300">{formError}</p>}
               <div className="space-y-1.5">
@@ -245,7 +250,7 @@ export default function GearInventoryPage() {
                   <select id="gear-category" value={type} onChange={(e) => setType(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
                     <option value="Instrument">Instrument</option>
                     <option value="PA System">PA System</option>
-                    <option value="Cables/Misc">Cables/Misc</option>
+                    <option value="Cables/Misc">Cables &amp; accessories</option>
                     <option value="Lighting">Lighting</option>
                   </select>
                 </div>
@@ -283,7 +288,7 @@ export default function GearInventoryPage() {
                 </button>
                 <button type="submit" disabled={isSubmitting} className="workspace-primary">
                   {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {editingGear ? "Update Gear" : "Save Gear"}
+                  {editingGear ? "Update gear" : "Save gear"}
                 </button>
               </div>
             </form>

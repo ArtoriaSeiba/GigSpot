@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getInviteStatus, type BandLinkInviteHistoryPage, type BandLinkInviteSummary } from "@/lib/band-link-invites";
 
 const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const HISTORY_PAGE_SIZE = 10;
+const HISTORY_PAGE_SIZE = 5;
 const headers = { "Cache-Control": "no-store" };
 
 async function adminBand() {

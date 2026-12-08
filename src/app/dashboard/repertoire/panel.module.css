@@ -1,0 +1,27 @@
+.songbook {
+  border-top-color: #a97845;
+}
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .7rem;
+  border-block: 1px solid #63503b;
+  background: linear-gradient(90deg, #382a23, #211d21 90%);
+  color: #f8d397;
+  font: 700 .75rem var(--show-mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.tracks {
+  border-inline: 1px solid var(--gig-stroke);
+  border-radius: .6rem;
+  background: repeating-linear-gradient(0deg, transparent 0 23px, #ffffff05 24px), #16151a;
+}
+.tracks > li:first-child > button { border-radius: .55rem .55rem 0 0; }
+.tracks > li:last-child > button { border-radius: 0 0 .55rem .55rem; }
+.tracks > li:only-child > button { border-radius: .55rem; }
+.tracks > li > button:focus-visible {
+  outline: 2px solid #f3b65b;
+  outline-offset: -2px;
+}

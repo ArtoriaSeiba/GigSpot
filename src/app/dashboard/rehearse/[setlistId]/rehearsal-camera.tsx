@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
 import styles from "./ar-practice.module.css";
 import { usePracticeClick } from "@/components/use-practice-click";
@@ -12,7 +12,7 @@ import { SongTimingDialog } from "./song-timing-editor";
 import { chordAtPracticeBeat, compileChordHolds, mergeableChords, practiceMeters, type BarTiming, type ClickSection } from "@/lib/practice-bar-timing";
 import { readSongTiming, songTimingSections } from "@/lib/song-timing";
 import { PracticeLibrary, PracticeLibraryOverview, PracticeSongPicker, ShapeDiagram } from "./practice-library";
-import { Camera, CameraOff, NotebookPen, Settings, Maximize, Minimize, Pause, Play, Printer, RefreshCw, RotateCcw, SkipBack, SkipForward, Trash2 } from "lucide-react";
+import { Camera, CameraOff, NotebookPen, Settings, Maximize, Minimize, Pause, Play, Printer, RefreshCw, RotateCcw, SkipBack, SkipForward, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { HandLandmarker as HandLandmarkerType, HandLandmarkerResult } from "@mediapipe/tasks-vision";
 import { arucoToSVGString } from "aruco-marker";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
@@ -54,10 +54,19 @@ type Facing = "user" | "environment";
 // fingers: null for open/mute, 1=Index, 2=Middle, 3=Ring, 4=Pinky
 type PracticeShape = { symbol: string; variation: string };
 
+const practiceControlsDelay = 3500;
+const touchPointerQuery = "(any-pointer: coarse)";
+
+function subscribeToTouchPointer(onChange: () => void) {
+  const query = window.matchMedia(touchPointerQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
 const markerScanWidth = 800;
 const fullMarkerScanInterval = 200;
 const handGracePeriod = 280;
-const markerGracePeriod = 190;
+const markerGracePeriod = 240;
 const fingerColors = [
   { number: 1, label: "Index", color: "#06b6d4" },
   { number: 2, label: "Middle", color: "#6366f1" },
@@ -131,6 +140,7 @@ export function RehearsalCamera({ songs, setlist }: {
   }, []);
 
   async function toggleScreen() {
+    setControlsVisible(true);
     if (screenMode === "focus") {
       setScreenMode("inline");
       return;
@@ -180,6 +190,7 @@ export function RehearsalCamera({ songs, setlist }: {
   const [modelAttempt, setModelAttempt] = useState(0);
   const [detectorReady, setDetectorReady] = useState(false);
   const [isRightHandedPlayer, setIsRightHandedPlayer] = useState(true);
+  const [swapHandLabels, setSwapHandLabels] = useState(false);
   const [isMarkerDetected, setIsMarkerDetected] = useState(false);
   const [detectedMarkerId, setDetectedMarkerId] = useState<number | null>(null);
   const [toolDialog, setToolDialog] = useState<"settings" | "marker" | "chart" | "tempo" | "bars" | "library" | "songs" | "notes" | "delete-profile" | null>(null);
@@ -218,6 +229,42 @@ export function RehearsalCamera({ songs, setlist }: {
   const [showTrackingCheck, setShowTrackingCheck] = useState(false);
   const [trackingTiming, setTrackingTiming] = useState("");
   const [handVisible, setHandVisible] = useState(false);
+  const touchPointer = useSyncExternalStore(
+    subscribeToTouchPointer,
+    () => window.matchMedia(touchPointerQuery).matches,
+    () => false,
+  );
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const controlsTimer = useRef<number | undefined>(undefined);
+  const canAutoHide = touchPointer && expanded && cameraStatus === "ready" && draft === null && !showTrackingCheck && modelStatus !== "error";
+  const controlsHidden = canAutoHide && !toolDialog && !controlsVisible;
+
+  const restartControlsTimer = useCallback(function restart() {
+    window.clearTimeout(controlsTimer.current);
+    if (!canAutoHide || toolDialog) return;
+    controlsTimer.current = window.setTimeout(() => {
+      const practice = practiceRef.current;
+      const active = document.activeElement;
+      if (practice?.querySelector("dialog[open]") || (active && practice?.contains(active) && active.matches(":focus-visible"))) {
+        restart();
+        return;
+      }
+      setControlsVisible(false);
+    }, practiceControlsDelay);
+  }, [canAutoHide, toolDialog]);
+
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    restartControlsTimer();
+  }, [restartControlsTimer]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(revealControls);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(controlsTimer.current);
+    };
+  }, [revealControls]);
 
   const song = freeMode ? undefined : chosenSong ?? songs[songIndex];
   const arrangement = useMemo(() => song ? chartForPlaying(song, true) : null, [song]);
@@ -263,7 +310,8 @@ export function RehearsalCamera({ songs, setlist }: {
   const parsedBpm = Number(bpmText);
   const bpm = Number.isFinite(parsedBpm) && parsedBpm >= MIN_BPM && parsedBpm <= MAX_BPM ? parsedBpm : songTempo(song);
   const practiceBpm = Math.max(MIN_BPM, Math.round(bpm * speed / 100));
-  const getTrackingDisplay = useEffectEvent(() => ({ currentChord, step, capo, canProjectShape, showTrackingCheck }));
+  const shapeSignature = currentChord ? [currentChord.frets.join(","), currentChord.fingers.join(","), currentChord.barre, capo].join("|") : "";
+  const getTrackingDisplay = useEffectEvent(() => ({ currentChord, step, shapeSignature, capo, canProjectShape, showTrackingCheck }));
   const suspendCamera = useEffectEvent(() => {
     if (document.hidden && cameraEnabled) stopCamera();
   });
@@ -500,6 +548,7 @@ export function RehearsalCamera({ songs, setlist }: {
     let lastMarkerId: number | undefined;
     let markerScanCorners: Point[] | null = null;
     let lastStep: typeof step;
+    let lastShapeSignature = "";
     let lastHandVisible: boolean | undefined;
     let lastHits: number | undefined;
     let markerMs = 0, handMs = 0, timingAt = -Infinity;
@@ -537,8 +586,12 @@ export function RehearsalCamera({ songs, setlist }: {
       const videoTime = metadata?.mediaTime ?? video.currentTime;
       if (video.readyState >= 2 && videoTime !== lastVideoTime) {
         lastVideoTime = videoTime;
-        const { currentChord, step, capo, canProjectShape, showTrackingCheck } = getTrackingDisplay();
+        const { currentChord, step, shapeSignature, capo, canProjectShape, showTrackingCheck } = getTrackingDisplay();
         if (step !== lastStep) {
+          lastStep = step;
+          lastHits = undefined;
+        }
+        if (shapeSignature !== lastShapeSignature) {
           pendingHand.sample = null;
           markerEpoch++;
           fingerMatches.length = 0;
@@ -551,7 +604,7 @@ export function RehearsalCamera({ songs, setlist }: {
             return typeof fret === "number" && fret > 0 && finger
               ? [{ string, fret: fret + capo, finger, barre: finger === 1 && currentChord.barre === fret }] : [];
           }) ?? [];
-          lastStep = step;
+          lastShapeSignature = shapeSignature;
         }
         const frameTime = now;
         const ctx = overlay;
@@ -646,7 +699,6 @@ export function RehearsalCamera({ songs, setlist }: {
             const started = performance.now();
             lastHandScan = started;
             const epoch = markerEpoch;
-            const markerOrigin = frameCorners[0];
             const samplePose = board ? quadMapping(corners) : approximateBoard(corners);
             const end = fretPosition(Math.max(5, ...targets.map((target) => target.fret)));
             const projected = [[0, 0], [1, 0], [0, end], [1, end]].flatMap(([x, y]) => {
@@ -670,13 +722,14 @@ export function RehearsalCamera({ songs, setlist }: {
                 x: (region.x + point.x * region.width) / W,
                 y: (region.y + point.y * region.height) / H,
               })));
-              const hand = chooseFrettingHand(cameraHands, results.handednesses.map((categories) => categories[0]?.categoryName ?? ""),
+              const hand = chooseFrettingHand(cameraHands, results.handednesses.map((categories) => categories[0]),
                 isRightHandedPlayer ? "Left" : "Right", (point) => {
                   const local = toBoard(point);
-                  return local ? Math.max(0, -local.x, local.x - 1) + Math.max(0, -local.y, local.y - 1.3)
-                    : Math.hypot(point.x - markerOrigin.x / W, point.y - markerOrigin.y / H) * 4;
-                });
-              if (crop && (!hand || ![0, 5, 9, 13, 17].every((index) => {
+                  return local ? Math.max(0, -local.x, local.x - 1) + 2 * Math.max(0, -local.y, local.y - end)
+                    : Infinity;
+                }, swapHandLabels);
+              // Reacquire if the crop clips a fingertip, not just the palm.
+              if (crop && (!hand || ![0, 5, 9, 13, 17, 8, 12, 16, 20].every((index) => {
                 const p = hand[index];
                 return p && p.x * W > region.x + 6 && p.x * W < region.x + region.width - 6
                   && p.y * H > region.y + 6 && p.y * H < region.y + region.height - 6;
@@ -855,9 +908,9 @@ export function RehearsalCamera({ songs, setlist }: {
                     const reliable = reliableHands[stringIdx];
                     hidden = Boolean(matched === undefined && !assignedElsewhere && reliable
                       && partiallyHiddenFret(hand, reliable, target, previous.finger));
-                    if (!hidden) {
-                      if (matched === undefined && !assignedElsewhere && retainedFretPosition(hand, target, previous.finger)) matched = previous.finger;
+                    if (!hidden && matched === undefined) {
                       moved = assignedElsewhere || clearlyMovedFromFret(hand, target, previous.finger);
+                      if (!moved && retainedFretPosition(hand, target, previous.finger)) matched = previous.finger;
                     }
                   }
                   obscuredTargets[stringIdx] = hidden;
@@ -943,6 +996,7 @@ export function RehearsalCamera({ songs, setlist }: {
     neckWidthRatio,
     invertNeckDirection,
     isRightHandedPlayer,
+    swapHandLabels,
     anchors,
     draft,
     marking,
@@ -1267,8 +1321,8 @@ export function RehearsalCamera({ songs, setlist }: {
     setModelAttempt((value) => value + 1);
   }
 
-  const preferredCamera = cameraFacing === "user" ? "Front Camera Preferred" : "Rear Camera Preferred";
-  const activeCamera = actualFacing === "environment" ? "Rear Camera" : actualFacing === "user" ? "Front Camera" : "Camera Active";
+  const preferredCamera = cameraFacing === "user" ? "Front camera preferred" : "Rear camera preferred";
+  const activeCamera = actualFacing === "environment" ? "Rear camera in use" : actualFacing === "user" ? "Front camera in use" : "Ready to track your fretting hand.";
   const markerStatus = isMarkerDetected ? "Marker Locked"
     : detectorReady ? "Marker Out Of View"
       : modelStatus === "error" ? "Marker tracking unavailable" : "Starting tracking…";
@@ -1354,8 +1408,13 @@ export function RehearsalCamera({ songs, setlist }: {
       </header>
 
       <div className={styles.layout}>
-        <section ref={practiceRef} data-rehearsal-screen={screenMode} data-calibrating={draft !== null} className={`rehearsal-practice workspace-panel ${styles.console}`} aria-label="Fretboard Practice">
-          <div className={styles.consoleHeader}>
+        <section ref={practiceRef} data-rehearsal-screen={screenMode} data-calibrating={draft !== null} data-controls-hidden={controlsHidden}
+          onPointerDownCapture={canAutoHide && !controlsHidden ? restartControlsTimer : undefined}
+          onPointerMove={canAutoHide ? (event) => {
+            if (event.pointerType === "mouse" && !(event.target instanceof Element && event.target.closest("[data-practice-quick-controls]"))) revealControls();
+          } : undefined}
+          className={`rehearsal-practice workspace-panel ${styles.console}`} aria-label="Fretboard Practice">
+          <div className={styles.consoleHeader} hidden={controlsHidden}>
             <div className={styles.cameraMeta}>
             <p role="status" title={isMarkerDetected ? `Marker ${detectedMarkerId}` : undefined}
               className={`${styles.status} ${cameraStatus === "ready" && isMarkerDetected ? "text-emerald-300" : "text-zinc-300"}`}>
@@ -1369,24 +1428,24 @@ export function RehearsalCamera({ songs, setlist }: {
               <button type="button" className="workspace-secondary px-3" onClick={() => setToolDialog("settings")}>
                 <Settings aria-hidden="true" className="size-4" /> Setup
               </button>
-              <button type="button" className="workspace-secondary px-3" disabled={Boolean(draft)} onClick={() => void openSongChooser()}>Choose A Song</button>
+              <button type="button" className="workspace-secondary px-3" disabled={Boolean(draft)} onClick={() => void openSongChooser()}>Choose a song</button>
               {expanded && !song && <button type="button" className="workspace-secondary px-3" aria-haspopup="dialog"
                 disabled={Boolean(draft)} onClick={() => setToolDialog("library")}>Chord Library</button>}
                 <RehearsalTuner compact cameraActive={cameraStatus === "ready"} onOpen={click.stop} />
               {song && <button type="button" className="workspace-secondary px-3" aria-haspopup="dialog" onClick={() => setToolDialog("notes")}>
-                <NotebookPen aria-hidden="true" className="size-4" /> Rehearsal Notes
+                <NotebookPen aria-hidden="true" className="size-4" /> Rehearsal notes
               </button>}
               <button type="button" className="workspace-secondary px-3" onClick={() => void toggleScreen()}>
                 {expanded ? <Minimize aria-hidden="true" className="size-4" /> : <Maximize aria-hidden="true" className="size-4" />}
-                {expanded ? "Exit Full Screen" : "Full Screen"}
+                {expanded ? "Exit full screen" : "Full screen"}
               </button>
             </div>
           </div>
-          {expanded && <p className={styles.rotateHint}>Turn your phone sideways for a wider camera view.</p>}
+          {expanded && !controlsHidden && <p className={styles.rotateHint}>Turn your phone sideways for a wider camera view.</p>}
           {showTrackingCheck && !draft && (
             <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-white/10 px-2.5 py-2 text-xs text-zinc-300">
               <p>Shaded fret areas · Cyan fingertips · Gold pads</p>
-              <span className="w-56 max-w-full truncate tabular-nums text-zinc-400 sm:text-right">{trackingTiming || "Waiting For Camera"}</span>
+              <span className="w-56 max-w-full truncate tabular-nums text-zinc-400 sm:text-right">{trackingTiming || "Waiting for camera"}</span>
             </div>
           )}
           {draft && (
@@ -1422,7 +1481,11 @@ export function RehearsalCamera({ songs, setlist }: {
               {calibrationError && <p role="alert" className="text-amber-200">{calibrationError}</p>}
             </section>
           )}
-          <div ref={previewRef} className="rehearsal-viewport relative isolate aspect-[4/3] min-h-56 overflow-hidden rounded-xl border border-white/10 bg-[#0b0a0e] sm:aspect-video">
+          <div ref={previewRef}
+            onClick={controlsHidden ? (event) => {
+              if (!(event.target instanceof Element && event.target.closest("[data-practice-quick-controls]"))) revealControls();
+            } : undefined}
+            className="rehearsal-viewport relative isolate aspect-[4/3] min-h-56 overflow-hidden rounded-xl border border-white/10 bg-[#0b0a0e] sm:aspect-video">
             <video ref={videoRef} autoPlay playsInline muted aria-label="Guitar Camera Preview" className="absolute inset-0 size-full object-contain" />
             <canvas ref={canvasRef} aria-hidden="true" className={`pointer-events-none absolute inset-0 size-full object-contain ${cameraStatus === "ready" ? "" : "invisible"}`} />
             {cameraStatus === "ready" && canProjectShape && isMarkerDetected && modelStatus === "ready" && !draft && !handVisible && (
@@ -1467,12 +1530,26 @@ export function RehearsalCamera({ songs, setlist }: {
                   <p className="text-sm text-zinc-300">{cameraStatus === "error" ? cameraError : cameraStatus === "starting" ? "Allow access if your browser asks." : "Practice with the chord guide below, or turn on your camera to see targets on your fretboard."}</p>
                   {cameraStatus !== "starting" && (
                     <button type="button" className="workspace-primary mt-1 w-auto" onClick={startCamera}>
-                      <Camera aria-hidden="true" className="size-4" /> {cameraStatus === "error" ? "Retry Camera" : "Start Camera"}
+                      <Camera aria-hidden="true" className="size-4" /> {cameraStatus === "error" ? "Retry camera" : "Start camera"}
                     </button>
                   )}
                 </div>
               </div>
             )}
+          {controlsHidden && (
+            <div className={styles.focusDock} data-practice-quick-controls>
+              {step && <span className={styles.focusChord}><span className="sr-only">Current chord: </span>{currentChordKey}</span>}
+              <button type="button" className="workspace-secondary" onClick={(event) => {
+                revealControls();
+                if (event.detail === 0) window.requestAnimationFrame(() => practiceRef.current?.querySelector<HTMLButtonElement>('[aria-label="Practice Tools"] button')?.focus());
+              }}>
+                <SlidersHorizontal size={16} aria-hidden="true" /> Show controls
+              </button>
+              <button type="button" className="workspace-secondary" aria-label="Exit full screen" onClick={() => void toggleScreen()}>
+                <Minimize size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
           </div>
           {cameraStatus === "ready" && modelStatus === "error" && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/8 p-3 text-sm text-amber-100">
@@ -1486,10 +1563,12 @@ export function RehearsalCamera({ songs, setlist }: {
               <Link href={`/dashboard/repertoire?chart=${encodeURIComponent(song.id)}`} className="workspace-secondary">Add Chord Chart</Link>
             </div>
           )}
-          {!draft && step && <section className={styles.playback} aria-label="Playback">
+          {!draft && step && <section className={styles.playback} hidden={controlsHidden} aria-label="Playback" data-song={Boolean(song)}>
             <div className={styles.controls}>
               <div className={styles.chordStrip}>
-                <p className={styles.previous}><span className={styles.kicker}>Previous</span><strong className="block">{previousIndex === undefined ? "—" : progression[previousIndex].symbol}</strong></p>
+                {previousIndex !== undefined && previousIndex !== currentChordIndex && (
+                  <p className={styles.previous}><span className={styles.kicker}>Previous</span><strong className="block">{progression[previousIndex].symbol}</strong></p>
+                )}
                 <p><span className={styles.kicker}>Current Chord</span><strong className={styles.currentChord}>{currentChordKey}</strong>
                   {song && (currentChordKey === "N.C." ? <span className="text-xs">No Chord</span>
                     : !currentChord ? <span className="text-xs text-amber-200">{standardTuning ? "Shape Unavailable" : "Shape Unavailable For This Tuning"}</span>
@@ -1508,27 +1587,15 @@ export function RehearsalCamera({ songs, setlist }: {
                 </div>}
                 {song && capo > 0 && <p className="border-l border-(--gig-stroke) pl-2 text-xs text-brand-200">Capo {capo}</p>}
               </div>
-              <div className={styles.transport} role="group" aria-label="Chord Navigation">
-                <button type="button" aria-label="Previous Chord" disabled={previousIndex === undefined || previousIndex === currentChordIndex} className="workspace-secondary w-11 px-0 disabled:opacity-40" onClick={() => previousIndex !== undefined && selectChord(previousIndex)}><SkipBack aria-hidden="true" className="size-5" /></button>
-                {(song || automatic) && <button type="button" className="workspace-secondary w-11 px-0" onClick={restartClick}
-                  aria-label={restartLabel} title={restartLabel}>
-                  <RotateCcw aria-hidden="true" className="size-4" />
-                </button>}
-                <button type="button" aria-label="Next Chord" disabled={nextIndex === undefined || nextIndex === currentChordIndex} className="workspace-primary w-11 px-0 sm:w-11 disabled:opacity-40" onClick={() => nextIndex !== undefined && selectChord(nextIndex)}><SkipForward aria-hidden="true" className="size-5" /></button>
-              </div>
-              {song ? (
-                <div className={styles.songProgress}>
-                  {sections.length > 1 ? (
-                    <select aria-label="Jump To Section" title={section?.label} className="workspace-input min-w-0 truncate px-2" value={step.section}
-                      onChange={(event) => selectChord(sections[Number(event.target.value)].start)}>
-                      {sections.map(({ label }, index) => <option key={index} value={index}>{label}</option>)}
-                    </select>
-                  ) : <span className="min-w-0 truncate" title={sections[0]?.label}>{sections[0]?.label}</span>}
-                  <span className="shrink-0 tabular-nums">{currentChordIndex + 1} / {progression.length}</span>
-                </div>
-              ) : queueMode && <span className={styles.songProgress}>Queue {currentChordIndex + 1} / {progression.length}</span>}
-
               <div className={styles.playActions}>
+                <div className={styles.transport} role="group" aria-label="Chord Navigation">
+                  <button type="button" aria-label="Previous Chord" disabled={previousIndex === undefined || previousIndex === currentChordIndex} className="workspace-secondary w-11 px-0 disabled:opacity-40" onClick={() => previousIndex !== undefined && selectChord(previousIndex)}><SkipBack aria-hidden="true" className="size-5" /></button>
+                  {(song || automatic) && <button type="button" className="workspace-secondary w-11 px-0" onClick={restartClick}
+                    aria-label={restartLabel} title={restartLabel}>
+                    <RotateCcw aria-hidden="true" className="size-4" />
+                  </button>}
+                  <button type="button" aria-label="Next Chord" disabled={nextIndex === undefined || nextIndex === currentChordIndex} className="workspace-secondary w-11 px-0 disabled:opacity-40" onClick={() => nextIndex !== undefined && selectChord(nextIndex)}><SkipForward aria-hidden="true" className="size-5" /></button>
+                </div>
                 {song && section && <button ref={sectionPlayButtonRef} type="button" className="workspace-secondary gap-1.5 px-2.5" onClick={() => toggleClick("section")}
                   aria-label={sectionPlayLabel === "Play Section" ? sectionPlayLabel : `${sectionPlayLabel} Section`}
                   aria-keyshortcuts="Space" title={`${sectionPlayLabel} · ${section.label}`}>
@@ -1538,18 +1605,35 @@ export function RehearsalCamera({ songs, setlist }: {
                 {mainPlaybackMode !== "section" && <button ref={playButtonRef} type="button" className="workspace-primary gap-1.5 px-2.5" onClick={() => toggleClick(mainPlaybackMode)}
                   aria-keyshortcuts="Space" title="Play or Pause (Space)">
                   {playbackMode === mainPlaybackMode && click.status === "playing" ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
-                  {playbackLabel(mainPlaybackMode, mainPlaybackMode === "song" ? "Play Whole Song" : mainPlaybackMode === "queue" ? "Start Timed Practice" : "Start Click")}
+                  {playbackLabel(mainPlaybackMode, mainPlaybackMode === "song" ? "Play whole song" : mainPlaybackMode === "queue" ? "Start timed practice" : "Start metronome")}
                 </button>}
                 <button type="button" className="workspace-secondary flex-wrap gap-x-1 gap-y-0 px-2.5 text-center" onClick={() => { click.stop(); setToolDialog("tempo"); }}>
                   {song ? "Song Timing" : "Practice Settings"}
                   <span className="text-xs tabular-nums text-zinc-300">{practiceBpm} BPM</span>
                 </button>
                 {song && <button type="button" className={"workspace-secondary px-3 " + (expanded ? "" : "lg:hidden")} onClick={() => setToolDialog("chart")}>Chart</button>}
-                {click.beat && <span aria-live="off" className="rounded-md bg-brand-400/15 px-1.5 py-1 text-center text-xs tabular-nums text-brand-100 max-md:col-span-full">
+                {click.beat && <span aria-live="off" className="inline-flex h-11 w-40 max-w-full shrink-0 items-center justify-center rounded-md bg-brand-400/15 px-2 text-center text-xs leading-tight tabular-nums text-brand-100">
                   {click.beat.countIn ? `Count-In ${click.beat.bar}/${countInBars} · Beat ${click.beat.index}`
                     : currentPlaybackMode !== "click" && barTiming ? `Bar ${click.beat.bar} · Beat ${click.beat.index}` : `Beat ${click.beat.index}`}
                 </span>}
               </div>
+              {song ? (
+                <div className={styles.sectionProgress}>
+                  <div className={styles.sectionPicker}>
+                    <span className={styles.kicker}>Section</span>
+                  {sections.length > 1 ? (
+                    <select aria-label="Jump To Section" title={section?.label} className="workspace-input min-w-0 truncate px-2" value={step.section}
+                      onChange={(event) => selectChord(sections[Number(event.target.value)].start)}>
+                      {sections.map(({ label }, index) => <option key={index} value={index}>{label}</option>)}
+                    </select>
+                  ) : <span className="min-w-0 truncate" title={sections[0]?.label}>{sections[0]?.label}</span>}
+                  </div>
+                  <div className={styles.progressGroup}>
+                    <span className="shrink-0 tabular-nums">Chord {currentChordIndex + 1} / {progression.length}</span>
+                    <progress className={styles.progressTrack} aria-label="Song chord progress" max={progression.length} value={currentChordIndex + 1} />
+                  </div>
+                </div>
+              ) : queueMode && <span className={styles.songProgress}>Queue {currentChordIndex + 1} / {progression.length}</span>}
             </div>
             {click.error && <p role="alert" className="w-full text-xs text-amber-200">{click.error}</p>}
           </section>}
@@ -1584,11 +1668,11 @@ export function RehearsalCamera({ songs, setlist }: {
           {toolDialog === "chart" && <WorkspaceDialog title="Chord Chart" busy={false} wide onDismiss={() => setToolDialog(null)}>
             <PracticeChart chart={chart} current={currentChordIndex} onSelect={(index) => { selectChord(index); setToolDialog(null); }} />
           </WorkspaceDialog>}
-          {toolDialog === "notes" && song && <WorkspaceDialog title="Rehearsal Notes" busy={false} wide onDismiss={() => setToolDialog(null)}>
+          {toolDialog === "notes" && song && <WorkspaceDialog title="Rehearsal notes" busy={false} wide onDismiss={() => setToolDialog(null)}>
             <p className="mb-4 break-words text-sm font-medium text-brand-200">{song.title}</p>
             <SongRehearsalDetails song={song} />
           </WorkspaceDialog>}
-          {toolDialog === "songs" && <WorkspaceDialog title="Choose A Song" busy={false} wide onDismiss={() => setToolDialog(null)}>
+          {toolDialog === "songs" && <WorkspaceDialog title="Choose a song" busy={false} wide onDismiss={() => setToolDialog(null)}>
             <PracticeSongPicker songs={library} error={libraryError} onRetry={() => void openSongChooser()} onSelect={(item) => {
               setChosenSong(item); setFreeMode(false); resetPractice(songTempo(item)); setToolDialog(null);
             }} />
@@ -1602,37 +1686,64 @@ export function RehearsalCamera({ songs, setlist }: {
             }} />
           </WorkspaceDialog>}
           {toolDialog === "settings" && (
-            <WorkspaceDialog title="Camera Setup And Calibration" busy={false} wide onDismiss={() => setToolDialog(null)}>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="min-w-0 space-y-3">
-                  <p className="text-xs text-zinc-400">{cameraStatus === "ready" ? activeCamera : preferredCamera}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" aria-label="Switch Front And Rear Camera" className="workspace-secondary px-3" onClick={switchCamera}>
-                      <RefreshCw aria-hidden="true" className="size-4" /> Switch Camera
-                    </button>
-                    {cameraEnabled && <button type="button" className="workspace-secondary px-3" onClick={stopCamera}>Turn Off</button>}
-                  </div>
-                  <button type="button" className="workspace-secondary w-full" onClick={() => setToolDialog("marker")}>
-                    <Printer aria-hidden="true" className="size-4" /> Get The ArUco Marker
-                  </button>
-                  <div className="space-y-2 rounded-xl border border-(--gig-stroke) p-3">
+            <WorkspaceDialog title="Camera setup and calibration" busy={false} wide onDismiss={() => setToolDialog(null)}>
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <section aria-label="Camera" className="flex min-w-0 flex-col gap-4 rounded-xl border border-(--gig-stroke) bg-white/[0.02] p-4">
+                    <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <h3 className="text-sm font-semibold text-amber-200">Camera</h3>
+                      <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2 py-1 text-xs text-zinc-300">
+                        <span aria-hidden="true" className={`size-1.5 rounded-full ${cameraStatus === "ready" ? "bg-emerald-400" : cameraStatus === "error" ? "bg-red-300" : "bg-zinc-500"}`} />
+                        {cameraStatus === "ready" ? "On" : cameraStatus === "starting" ? "Starting camera" : cameraStatus === "error" ? "Unavailable" : "Off"}
+                      </span>
+                    </div>
                     <label className="block space-y-1 text-sm">
-                      <span>Guitar Profile</span>
+                      <span>Playing hand</span>
+                      <select className="workspace-input" value={isRightHandedPlayer ? "right" : "left"} onChange={(event) => {
+                        frettingLandmarksRef.current = null;
+                        setLockedFingersCount(0);
+                        setIsRightHandedPlayer(event.target.value === "right");
+                      }}>
+                        <option value="right">Right-handed</option>
+                        <option value="left">Left-handed</option>
+                      </select>
+                    </label>
+                    <p className="text-xs leading-relaxed text-zinc-400">{cameraStatus === "ready" ? activeCamera : preferredCamera}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" aria-label="Switch front and rear camera" className="workspace-secondary min-w-0 px-2" onClick={switchCamera}>
+                        <RefreshCw aria-hidden="true" className="size-4 shrink-0" /> Switch camera
+                      </button>
+                      {cameraStatus === "ready" || cameraStatus === "starting" ? (
+                        <button type="button" className="workspace-secondary min-w-0 px-2" onClick={stopCamera}>Turn off</button>
+                      ) : (
+                        <button type="button" className="workspace-secondary min-w-0 px-2" onClick={startCamera}>Start camera</button>
+                      )}
+                    </div>
+                  </section>
+                  <section aria-label="Guitar calibration" className="flex min-w-0 flex-col gap-4 rounded-xl border border-(--gig-stroke) bg-white/[0.02] p-4">
+                    <h3 className="flex min-h-7 items-center text-sm font-semibold text-amber-200">Guitar calibration</h3>
+                    <label className="block space-y-1 text-sm">
+                      <span>Guitar profile</span>
                       <select className="workspace-input" value={calibrations.selected} disabled={draft !== null || calibrations.profiles.length === 0}
                         onChange={(event) => saveProfiles(calibrations.profiles, event.target.value)}>
-                        <option value="">Basic Overlay</option>
+                        <option value="">Basic overlay</option>
                         {calibrations.profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                       </select>
                     </label>
                     <p className="text-xs leading-relaxed text-zinc-400">{cameraStatus === "ready"
-                      ? "Keep marker #0 attached in the same spot whenever you use this guitar profile."
+                      ? "Keep marker #0 in the same spot for this profile."
                       : "Start the camera to calibrate your guitar."}</p>
-                    <button type="button" className="workspace-secondary w-full" disabled={cameraStatus !== "ready" || draft !== null} onClick={() => {
-                      setToolDialog(null);
-                      startCalibration();
-                    }}>Calibrate Guitar</button>
-                    {activeCalibration && (
-                      <button type="button" className="workspace-secondary w-full" disabled={cameraStatus !== "ready" || draft !== null} onClick={() => {
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" className="workspace-primary w-full! min-w-0 px-2" disabled={cameraStatus !== "ready" || draft !== null} onClick={() => {
+                        setToolDialog(null);
+                        startCalibration();
+                      }}>Calibrate guitar</button>
+                      <button type="button" aria-label="Get the calibration marker" className="workspace-secondary min-w-0 px-2" onClick={() => setToolDialog("marker")}>
+                        <Printer aria-hidden="true" className="size-4 shrink-0" /> Get marker
+                      </button>
+                    </div>
+                    {activeCalibration && <div className="grid grid-cols-2 gap-2 border-t border-(--gig-stroke) pt-3">
+                      <button type="button" className="workspace-secondary" disabled={cameraStatus !== "ready" || draft !== null} onClick={() => {
                         setToolDialog(null);
                         click.stop();
                         setGuitarName(activeCalibration.name);
@@ -1640,59 +1751,64 @@ export function RehearsalCamera({ songs, setlist }: {
                         setDraftFret(activeCalibration.referenceFret ?? 3);
                         setReviewingSaved(true);
                         setDraft(activeCalibration.anchors);
-                      }}>Check Alignment</button>
-                    )}
-                    {activeCalibration && <button type="button" className="workspace-secondary w-full text-red-200 hover:border-red-400/40"
-                      disabled={draft !== null} onClick={() => { setCalibrationError(""); setToolDialog("delete-profile"); }}>
-                      <Trash2 aria-hidden="true" className="size-4" /> Delete Profile
-                    </button>}
+                      }}>Check alignment</button>
+                      <button type="button" className="workspace-secondary text-red-200 hover:border-red-400/40"
+                        disabled={draft !== null} onClick={() => { setCalibrationError(""); setToolDialog("delete-profile"); }}>
+                        <Trash2 aria-hidden="true" className="size-4" /> Delete profile
+                      </button>
+                    </div>}
                     {!draft && calibrationError && <p role="alert" className="text-xs text-amber-200">{calibrationError}</p>}
-                  </div>
+                  </section>
                 </div>
-                <div className="min-w-0 space-y-3">
-                  <label className="block space-y-1 text-sm">
-                    <span>Playing Hand</span>
-                    <select className="workspace-input" value={isRightHandedPlayer ? "right" : "left"} onChange={(event) => {
-                      frettingLandmarksRef.current = null;
-                      setLockedFingersCount(0);
-                      setIsRightHandedPlayer(event.target.value === "right");
-                    }}>
-                      <option value="right">Right-handed</option>
-                      <option value="left">Left-handed</option>
-                    </select>
-                  </label>
-                  {!activeCalibration && <details className="rounded-xl border border-(--gig-stroke) p-3">
-                  <summary className="cursor-pointer text-sm font-medium">Fine-Tune Basic Overlay</summary>
-                  <div className="mt-2 space-y-2">{[
-                    { label: "Marker-To-Nut Distance", value: nutOffsetRatio, min: 0, max: 80, set: setNutOffsetRatio },
-                    { label: "Fret Spacing", value: fretSpacingRatio, min: 80, max: 180, set: setFretSpacingRatio },
-                    { label: "Neck Width", value: neckWidthRatio, min: 100, max: 220, set: setNeckWidthRatio },
-                  ].map(({ label, value, min, max, set }) => (
-                    <label key={label} className="block text-sm">
-                      <span className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums text-zinc-300">{Math.round(value * 100)}%</span></span>
-                      <input type="range" min={min} max={max} value={Math.round(value * 100)} onChange={(event) => set(Number(event.target.value) / 100)} className="h-8 w-full accent-brand-300" />
-                    </label>
-                  ))}
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" aria-pressed={invertNeckDirection} className="workspace-secondary" onClick={() => setInvertNeckDirection((value) => !value)}>Flip Neck</button>
-                    <button type="button" className="workspace-secondary" onClick={() => {
-                      setNutOffsetRatio(0.35);
-                      setFretSpacingRatio(1.20);
-                      setNeckWidthRatio(1.65);
-                      setInvertNeckDirection(false);
-                    }}>Reset</button>
+                <section aria-label="Tracking tools" className="space-y-3 rounded-xl border border-(--gig-stroke) bg-white/[0.02] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-amber-200">Tracking tools</h3>
+                    <button type="button" className="workspace-secondary" aria-pressed={showTrackingCheck}
+                      onClick={() => {
+                        setShowTrackingCheck(!showTrackingCheck);
+                        setToolDialog(null);
+                      }}>
+                      {showTrackingCheck ? "Hide tracking check" : "Show tracking check"}
+                    </button>
                   </div>
+                  <div className="flex flex-col gap-3 rounded-lg border border-(--gig-stroke) bg-black/10 p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-zinc-400">If your camera mixes up left and right, swap its hand labels.</p>
+                    <button type="button" aria-pressed={swapHandLabels} className="workspace-secondary shrink-0 px-3" onClick={() => {
+                      resetTrackingFeedback();
+                      setSwapHandLabels((value) => !value);
+                    }}>Swap hand labels</button>
                   </div>
+                  {!activeCalibration && <details className="rounded-lg border border-(--gig-stroke) bg-black/10 px-3">
+                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Fine-tune basic overlay</summary>
+                    <div className="space-y-2 pb-3">{[
+                      { label: "Marker-to-nut distance", value: nutOffsetRatio, min: 0, max: 80, set: setNutOffsetRatio },
+                      { label: "Fret spacing", value: fretSpacingRatio, min: 80, max: 180, set: setFretSpacingRatio },
+                      { label: "Neck width", value: neckWidthRatio, min: 100, max: 220, set: setNeckWidthRatio },
+                    ].map(({ label, value, min, max, set }) => (
+                      <label key={label} className="block text-sm">
+                        <span className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums text-zinc-300">{Math.round(value * 100)}%</span></span>
+                        <input type="range" min={min} max={max} value={Math.round(value * 100)} onChange={(event) => set(Number(event.target.value) / 100)} className="h-8 w-full accent-brand-300" />
+                      </label>
+                    ))}
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" aria-pressed={invertNeckDirection} className="workspace-secondary" onClick={() => setInvertNeckDirection((value) => !value)}>Flip neck</button>
+                      <button type="button" className="workspace-secondary" onClick={() => {
+                        setNutOffsetRatio(0.35);
+                        setFretSpacingRatio(1.20);
+                        setNeckWidthRatio(1.65);
+                        setInvertNeckDirection(false);
+                      }}>Reset</button>
+                    </div>
+                    </div>
                   </details>}
-                  <button type="button" className="workspace-secondary w-full" aria-pressed={showTrackingCheck}
-                    onClick={() => {
-                      setShowTrackingCheck(!showTrackingCheck);
-                      setToolDialog(null);
-                    }}>
-                    {showTrackingCheck ? "Hide Tracking Check" : "Show Tracking Check"}
-                  </button>
-                  <p className="text-xs text-zinc-400">F1 index · F2 middle · F3 ring · F4 pinky</p>
-                </div>
+                  <ul aria-label="Finger colors" className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-zinc-300">
+                    {fingerColors.map(({ number, label, color }) => (
+                      <li key={number} className="flex items-center gap-1.5">
+                        <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} /> F{number} · {label}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               </div>
             </WorkspaceDialog>
           )}
@@ -1715,12 +1831,12 @@ export function RehearsalCamera({ songs, setlist }: {
                 </div>
                 <p className="text-sm text-zinc-300">Print size: 25 × 25 mm.</p>
                 <button type="button" onClick={() => window.print()} className="workspace-primary">
-                  <Printer aria-hidden="true" className="size-4" /> Print Marker
+                  <Printer aria-hidden="true" className="size-4" /> Print marker
                 </button>
               </div>
             </WorkspaceDialog>
           )}
-          {expanded && <ul aria-label="Finger Colors" className={`${styles.fullscreenLegend} flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300 max-md:gap-x-2`}>
+          {expanded && !controlsHidden && <ul aria-label="Finger Colors" className={`${styles.fullscreenLegend} flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300 max-md:gap-x-2`}>
             {fingerColors.map(({ number, label, color }) => <li key={number} className="flex items-center gap-1.5">
               <span aria-hidden="true" className="size-2.5 rounded-full" style={{ backgroundColor: color }} /> F{number} · {label}
             </li>)}

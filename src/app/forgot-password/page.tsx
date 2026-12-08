@@ -43,17 +43,17 @@ function ForgotForm() {
   }
 
   return (
-    <AuthLayout title={sent ? "Check Your Email" : "Forgot Password"} description={sent
+    <AuthLayout title={sent ? "Check your email" : "Forgot Password"} description={sent
       ? "If an account exists for that address, you’ll receive a link to reset your password."
       : "Enter your email to request a password reset link."}>
       {!sent && (
         <form onSubmit={submit} className="space-y-4">
           {error && <AuthMessage>{error}</AuthMessage>}
           <label className="grid gap-1.5 text-sm font-medium">Email<input type="email" name="email" autoComplete="email" required className="workspace-input" /></label>
-          <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Sending…" : "Send Reset Link"}</button>
+          <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Sending…" : "Send reset link"}</button>
         </form>
       )}
-      <Link href={authHref("/login", callback)} className="block text-sm font-semibold text-brand-200 hover:underline">Back To Sign In</Link>
+      <Link href={authHref("/login", callback)} className="block text-sm font-semibold text-brand-200 hover:underline">Back to sign in</Link>
     </AuthLayout>
   );
 }

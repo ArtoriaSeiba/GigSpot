@@ -131,7 +131,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
             <button type="button" className="workspace-secondary" onClick={() => {
               setState({ status: "loading" });
               setAttempt((value) => value + 1);
-            }}>Try Again</button>
+            }}>Try again</button>
           </>
         )}
         {state.status !== "loading" && <Link href="/dashboard/gigs" className="block text-sm text-brand-300">Back To Gigs</Link>}
@@ -245,12 +245,12 @@ function GigSetlist({ gigId }: { gigId: string }) {
                 <ListMusic aria-hidden="true" className="size-4" /> Open Stage View
               </Link>
               <Link href={`/dashboard/rehearse/${encodeURIComponent(savedSetlist.id)}?gigId=${encodeURIComponent(gig.id)}`} className="workspace-secondary">
-                <Play aria-hidden="true" className="size-4" /> Rehearse With AR
+                <Play aria-hidden="true" className="size-4" /> Practice in AR
               </Link>
             </>
           )}
           <a href={buildWhatsAppUrl(formatGigCallSheet(gig))} target="_blank" rel="noopener noreferrer" className="workspace-secondary">
-            <MessageCircle aria-hidden="true" className="size-4" /> Share Call Sheet
+            <MessageCircle aria-hidden="true" className="size-4" /> Share call sheet
           </a>
         </div>
       </header>
@@ -270,11 +270,11 @@ function GigSetlist({ gigId }: { gigId: string }) {
                 {saveStatus === "error" ? "Could not save the order. Retry or discard your changes." : pending === "order" ? "Saving order…" : "Save or discard your new order before adding or removing songs."}
               </p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="workspace-primary" disabled={busy} onClick={() => void saveOrder()}>{pending === "order" ? "Saving…" : saveStatus === "error" ? "Retry Save" : "Save Order"}</button>
+                <button type="button" className="workspace-primary" disabled={busy} onClick={() => void saveOrder()}>{pending === "order" ? "Saving…" : saveStatus === "error" ? "Retry save" : "Save order"}</button>
                 <button type="button" className="workspace-secondary" disabled={busy} onClick={() => {
                   setDraft(null);
                   setSaveStatus("idle");
-                }}>Discard Changes</button>
+                }}>Discard changes</button>
               </div>
             </div>
           )}
@@ -282,7 +282,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
           {songs.length === 0 ? (
             <div className="space-y-2 py-6 text-center">
               <Music aria-hidden="true" className="mx-auto size-7 text-brand-300" />
-              <p className="font-medium">No Songs In This Setlist Yet</p>
+              <p className="font-medium">No songs in this setlist yet</p>
               <p className="text-sm text-zinc-400">{isAdmin ? "Add songs from your band’s repertoire." : "Songs will appear here when a band admin adds them."}</p>
             </div>
           ) : (
@@ -304,7 +304,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
             ) : (
               <>
                 <label className="grid gap-2 text-sm font-medium">
-                  <span>Find A Song</span>
+                  <span>Search songs</span>
                   <input className="workspace-input" type="search" placeholder="Title or artist" value={query} onChange={(event) => setQuery(event.target.value)} />
                 </label>
                 <p role="status" className="text-sm text-zinc-400">{matches.length === 0 ? "No matching songs." : `${matches.length} ${matches.length === 1 ? "song" : "songs"} available`}</p>

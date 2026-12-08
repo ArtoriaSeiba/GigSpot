@@ -7,7 +7,7 @@ const features = [
   { Icon: CalendarDays, name: "Gig planning", detail: "Keep venue details, load-in times and the call sheet together." },
   { Icon: ListMusic, name: "Setlists", detail: "Build the running order and open it in Stage View." },
   { Icon: Guitar, name: "Rehearsal", detail: "Practice with the AR fretboard or tune up in your browser." },
-  { Icon: Users, name: "Band team", detail: "Invite bandmates and keep track of who plays what." },
+  { Icon: Users, name: "Band members", detail: "Invite bandmates and keep track of who plays what." },
   { Icon: Wrench, name: "Gear", detail: "Track what you need and who’s bringing it." },
   { Icon: Wallet, name: "Finances", detail: "Record payouts and expenses after the show." },
 ];
@@ -58,7 +58,7 @@ export default function Home() {
               <span className="front-art-index" aria-hidden="true">GS / 01</span>
               <Image src="/soundcheck-art.svg" alt="" width={600} height={420} priority unoptimized />
             </div>
-            <figcaption><span>Sample gig sheet</span><span>Show day</span></figcaption>
+            <figcaption><span>Sample call sheet</span><span>Show day</span></figcaption>
             <ol className="front-sheet">
               {runSheet.map(({ time, label, note }) => (
                 <li key={time}><time dateTime={time}>{time}</time><span><strong>{label}</strong><small>{note}</small></span></li>

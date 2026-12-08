@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Briefcase, Calendar, CheckSquare, DollarSign, Guitar, LayoutDashboard, PlayCircle, Settings, User, Users } from "lucide-react";
+import { Briefcase, Calendar, CheckSquare, Wallet, Guitar, LayoutDashboard, PlayCircle, Settings, User, Users } from "lucide-react";
 
 const groups = [
   {
     label: null,
     links: [
-      { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/dashboard/rehearse", label: "Rehearse", icon: PlayCircle },
     ],
   },
@@ -22,7 +22,7 @@ const groups = [
       { href: "/dashboard/band", label: "Band Members", icon: Users },
       { href: "/dashboard/band-profile", label: "Band Profile", icon: Settings },
       { href: "/dashboard/gear", label: "Gear Inventory", icon: Briefcase },
-      { href: "/dashboard/finances", label: "Finances", icon: DollarSign },
+      { href: "/dashboard/finances", label: "Finances", icon: Wallet },
     ],
   },
   {
@@ -64,7 +64,7 @@ export function DashboardNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 const handsetLinks = [
-  { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/gigs", label: "Gigs", icon: Calendar },
   { href: "/dashboard/repertoire", label: "Repertoire", icon: Guitar },
   { href: "/dashboard/rehearse", label: "Rehearse", icon: PlayCircle },

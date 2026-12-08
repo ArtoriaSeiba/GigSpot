@@ -98,7 +98,7 @@ export default function BandManagementPage() {
         setPendingInvites(Array.isArray(data.pendingInvites) ? data.pendingInvites : []);
         if (data.bandName) setBandName(data.bandName);
       } else if (res.status === 403) {
-        setError("You do not have permission to view this page. Admins only.");
+        setError("You do not have permission to view this page. Only band admins can manage members and invites.");
       }
     } catch (e) {
       if (!signal?.aborted) console.error(e);
@@ -116,7 +116,7 @@ export default function BandManagementPage() {
   }, []);
 
   const handleRemove = async (userId: string) => {
-    if (!(await ask({ title: "Remove this member?", description: "They will no longer have access to this band workspace.", action: "Remove Member", danger: true }))) return;
+    if (!(await ask({ title: "Remove this member?", description: "They will no longer have access to this band workspace.", action: "Remove member", danger: true }))) return;
     try {
       const res = await fetch("/api/band/members", {
         method: "DELETE",
@@ -236,7 +236,7 @@ export default function BandManagementPage() {
     <div className="space-y-8 animate-fade-in relative max-md:space-y-3">
       <header className="workspace-header workspace-header-inline-mobile">
         <div>
-          <span className="showprint-label">Crew list</span><h1>Band Team</h1>
+          <span className="showprint-label">Crew list</span><h1>Band Members</h1>
           <p>Manage your band members, instruments, and invite links.</p>
         </div>
         {bandRole === "ADMIN" && (
@@ -245,7 +245,7 @@ export default function BandManagementPage() {
             className="workspace-primary"
           >
             <UserPlus aria-hidden="true" className="size-4" />
-            Invite Member
+            Invite member
           </button>
         )}
       </header>
@@ -324,14 +324,14 @@ export default function BandManagementPage() {
                                 setEditInstrument(instrument.text);
                                 setEditIcon(instrument.icon);
                               }}
-                              title="Edit Member"
+                              title="Edit member"
                               className="text-zinc-500 hover:text-brand-400 transition-colors p-2 rounded-lg hover:bg-white/5"
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleRemove(member.userId)}
-                              title="Remove Member"
+                              title="Remove member"
                               className="text-zinc-500 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-white/5"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -485,7 +485,7 @@ export default function BandManagementPage() {
 
       {/* Edit Modal */}
       {editingMember && (
-        <WorkspaceDialog title={"Edit Member"} busy={isEditSubmitting} onDismiss={() => setEditingMember(null)}>
+        <WorkspaceDialog title={"Edit member"} busy={isEditSubmitting} onDismiss={() => setEditingMember(null)}>
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="band-member-name" className="text-xs font-medium text-zinc-300 ml-1">Member Name</label>
@@ -518,11 +518,12 @@ export default function BandManagementPage() {
               </fieldset>
 
               <div className="space-y-1.5">
-                <label htmlFor="band-access-level" className="text-xs font-medium text-zinc-300 ml-1">Access Level</label>
-                <select id="band-access-level" value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
-                  <option value="MUSICIAN">Musician (Read-Only Access To Gigs/Gear)</option>
-                  <option value="ADMIN">Admin (Can Schedule Gigs & Modify Gear)</option>
+                <label htmlFor="band-access-level" className="text-xs font-medium text-zinc-300 ml-1">Access level</label>
+                <select aria-describedby="band-role-help" id="band-access-level" value={editRole} onChange={(e) => setEditRole(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
+                  <option value="MUSICIAN">Musician</option>
+                  <option value="ADMIN">Admin</option>
                 </select>
+                <p id="band-role-help" className="text-xs leading-relaxed text-zinc-400">Admins manage the band workspace and members. Musicians can view band information and update their assigned tasks.</p>
               </div>
 
               <div className="dialog-actions">
@@ -531,7 +532,7 @@ export default function BandManagementPage() {
                 </button>
                 <button type="submit" disabled={isEditSubmitting} className="workspace-primary">
                   {isEditSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save Changes
+                  Save changes
                 </button>
               </div>
             </form>

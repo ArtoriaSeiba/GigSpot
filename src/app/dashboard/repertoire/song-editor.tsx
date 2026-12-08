@@ -285,7 +285,7 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
                   Song Title
                   <span className="relative block">
                     <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 size-4 text-zinc-400" />
-                    <input type="search" value={titleQuery} maxLength={191} placeholder="e.g. Sampai Syurga" className="workspace-input pl-9" onChange={(event) => {
+                    <input type="search" value={titleQuery} maxLength={191} placeholder="e.g. This Love" className="workspace-input pl-9" onChange={(event) => {
                       setSearch({});
                       setTitleQuery(event.target.value);
                     }} />
@@ -293,7 +293,7 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
                 </label>
                 <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                   Artist
-                  <input type="search" value={artistQuery} maxLength={191} placeholder="e.g. Pierce the Veil" className="workspace-input" onChange={(event) => {
+                  <input type="search" value={artistQuery} maxLength={191} placeholder="e.g. Maroon 5" className="workspace-input" onChange={(event) => {
                     setSearch({});
                     setArtistQuery(event.target.value);
                   }} />
@@ -303,7 +303,7 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
               {search.failed && <button type="button" className="workspace-secondary" onClick={() => {
                 setSearch({ busy: true });
                 setSearchAttempt((attempt) => attempt + 1);
-              }}>Try Again</button>}
+              }}>Try again</button>}
               {Boolean(search.matches?.length) && (
                 <ul className="max-h-60 divide-y divide-white/10 overflow-auto rounded-xl border border-white/10 max-md:max-h-none max-md:overflow-visible">
                   {search.matches?.map((match) => (

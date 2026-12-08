@@ -82,13 +82,13 @@ function InviteCard({ token }: { token: string }) {
           <div className="flex flex-wrap gap-2">
             {preview?.signedIn ? (
               <button type="button" className="workspace-primary" disabled={joining} onClick={() => void joinBand()}>
-                {joining ? "Opening Band…" : status === "already-member" ? "Open Band" : "Join Band"}
+                {joining ? "Opening Band…" : status === "already-member" ? "Open band" : "Join band"}
               </button>
             ) : (
               <div className="w-full space-y-3">
                 {callback && preview?.googleEnabled && <GoogleContinue destination={callback} />}
                 <div className="grid grid-cols-2 gap-2">
-                  <Link href={inviteAuthHref("/login", callback)} className="workspace-secondary">Sign In With Email</Link>
+                  <Link href={inviteAuthHref("/login", callback)} className="workspace-secondary">Sign in with email</Link>
                   <Link href={inviteAuthHref("/register", callback)} className="workspace-secondary">Create Account</Link>
                 </div>
               </div>
@@ -96,8 +96,8 @@ function InviteCard({ token }: { token: string }) {
             {joinError && <button type="button" className="workspace-secondary" onClick={refreshPreview}>Refresh Invite</button>}
           </div>
         )}
-        {loadError && <button type="button" className="workspace-secondary" onClick={refreshPreview}>Try Again</button>}
-        {problem && <Link href={preview?.signedIn ? "/dashboard" : "/"} className="workspace-secondary">{preview?.signedIn ? "Go To Dashboard" : "Go To Homepage"}</Link>}
+        {loadError && <button type="button" className="workspace-secondary" onClick={refreshPreview}>Try again</button>}
+        {problem && <Link href={preview?.signedIn ? "/dashboard" : "/"} className="workspace-secondary">{preview?.signedIn ? "Go to dashboard" : "Go to homepage"}</Link>}
     </AuthLayout>
   );
 }

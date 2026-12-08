@@ -1,10 +1,12 @@
 "use client";
+import { formatMYR } from "@/lib/money";
 import { WorkspaceDialog, useWorkspaceConfirm } from "@/components/workspace-dialog";
 
 import { useState, useEffect } from "react";
-import { Loader2, Plus, ArrowUpRight, ArrowDownRight, Wallet, Edit2, Trash2, DollarSign } from "lucide-react";
+import { Loader2, Plus, ArrowUpRight, ArrowDownRight, Wallet, Edit2, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import ledger from "./ledger.module.css";
 import toast from "react-hot-toast";
 import { readGigPayment } from "@/lib/gig-payment-description";
 import { workspaceErrorMessage, workspaceMutation, workspaceRequest, type BandRole } from "@/lib/workspace-requests";
@@ -56,8 +58,8 @@ function TransactionDateFilter({ range, onApply, dismiss }: {
       </div>
       {invalid && <p role="alert" className="text-sm text-red-300">The end date must be on or after the start date.</p>}
       <div className="flex flex-wrap justify-end gap-2 border-t border-(--gig-stroke) pt-4">
-        <button type="button" className="workspace-secondary" disabled={!range.from && !range.to && !draft.from && !draft.to} onClick={() => apply({ from: "", to: "" })}>Clear Dates</button>
-        <button type="submit" className="workspace-primary w-auto" disabled={invalid}>Apply Dates</button>
+        <button type="button" className="workspace-secondary" disabled={!range.from && !range.to && !draft.from && !draft.to} onClick={() => apply({ from: "", to: "" })}>Clear dates</button>
+        <button type="submit" className="workspace-primary w-auto" disabled={invalid}>Apply dates</button>
       </div>
     </form>
   );
@@ -99,7 +101,7 @@ export default function FinancesPage() {
   const fetchData = (signal?: AbortSignal) =>
     Promise.all([
       workspaceRequest<BandRole>("/api/band/role", "Could not load your band.", { signal }),
-      workspaceRequest<Transaction[]>("/api/finances", "Could not load transactions.", { signal }),
+      workspaceRequest<Transaction[]>("/api/finances", "Couldn’t load transactions.", { signal }),
     ]).then(([{ role }, data]) => {
       if (!signal?.aborted) {
         setBandRole(role);
@@ -138,16 +140,13 @@ export default function FinancesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await ask({ title: "Delete this transaction?", action: "Delete Transaction", danger: true }))) return;
+    if (!(await ask({ title: "Delete this transaction?", action: "Delete transaction", danger: true }))) return;
     try {
-      const res = await fetch("/api/finances", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id })
-      });
-      if (res.ok) fetchData();
-    } catch (e) {
-      console.error(e);
+      await workspaceMutation("/api/finances", "DELETE", { id }, "Could not delete the transaction.");
+      toast.success("Transaction deleted.");
+      void fetchData();
+    } catch (error) {
+      toast.error(workspaceErrorMessage(error, "Could not delete the transaction."));
     }
   };
 
@@ -177,7 +176,7 @@ export default function FinancesPage() {
 
         <div className="grid min-w-0 grid-cols-1 gap-3 min-[25rem]:grid-cols-2 md:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="glass-card p-6 rounded-3xl border border-zinc-800/50 bg-zinc-900/20 max-md:p-3 max-md:last:col-span-2">
+            <div key={i} className="glass-card p-6 rounded-3xl border border-zinc-800/50 bg-zinc-900/20 max-md:p-3 min-[25rem]:max-md:last:col-span-2">
               <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
                 <div className="h-4 w-24 bg-zinc-800/50 rounded"></div>
                 <div className="w-8 h-8 rounded-full bg-zinc-800/50"></div>
@@ -223,24 +222,29 @@ export default function FinancesPage() {
             className="workspace-primary"
           >
             <Plus className="w-5 h-5" />
-            New Transaction
+            Add transaction
           </motion.button>
         )}
       </header>
 
       {loadError && (
-        <section className="workspace-panel space-y-3" aria-label="Transaction Loading Error">
-          <p role="alert">Could not load transactions.</p>
+        <section className="workspace-panel space-y-3" aria-label="Couldn’t load transactions">
+          <p role="alert">Couldn’t load transactions.</p>
           <button type="button" className="workspace-secondary" onClick={() => {
             setIsLoading(true);
             void fetchData();
-          }}>Try Again</button>
+          }}>Try again</button>
         </section>
       )}
 
       {!loadError && <>
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
-          <WorkspaceFilter title="Filter By Date Range" value={rangeLabel} active={hasRange}>
+        <section className="workspace-panel finance-summary space-y-3" aria-labelledby="finance-summary-title">
+        <div className="finance-summary-head">
+          <div>
+            <p className="showprint-label">Settlement</p>
+            <h2 id="finance-summary-title" className="text-lg font-bold">Band Fund</h2>
+          </div>
+          <WorkspaceFilter title="Filter by date range" value={rangeLabel} active={hasRange}>
             {(dismiss) => <TransactionDateFilter range={range} onApply={setRange} dismiss={dismiss} />}
           </WorkspaceFilter>
         </div>
@@ -252,7 +256,7 @@ export default function FinancesPage() {
                 <ArrowUpRight className="w-4 h-4 text-emerald-500" />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">${totalIncome.toFixed(2)}</p>
+            <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">{formatMYR(totalIncome)}</p>
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="setroom-total min-w-0 p-5 max-md:p-3">
@@ -262,7 +266,7 @@ export default function FinancesPage() {
                 <ArrowDownRight className="w-4 h-4 text-red-500" />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">${totalExpenses.toFixed(2)}</p>
+            <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">{formatMYR(totalExpenses)}</p>
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="setroom-total min-w-0 p-5 max-md:p-3">
@@ -273,78 +277,82 @@ export default function FinancesPage() {
               </div>
             </div>
             <p className={`text-3xl font-extrabold max-md:wrap-anywhere max-md:text-xl ${netBalance >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-              ${netBalance.toFixed(2)}
+              {formatMYR(netBalance)}
             </p>
           </motion.div>
         </div>
 
+        </section>
+
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="setroom-ledger glass-card rounded-2xl p-6 max-md:p-3">
-          <h2 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-lg">Transactions</h2>
-          <div className="setroom-ledger-list" role="region" aria-label="Transactions" tabIndex={0}>
+          <header className="finance-ledger-head mb-2 flex flex-wrap items-center justify-between gap-2 pb-3">
+            <h2 className="text-xl font-bold text-white max-md:text-lg">Transactions</h2>
+            <span className="showprint-label">{visibleTransactions.length} {visibleTransactions.length === 1 ? "entry" : "entries"}</span>
+          </header>
+          <div className={ledger.frame} role="region" aria-label="Transactions" tabIndex={0}>
             {visibleTransactions.length === 0 ? (
               <div className="text-center py-12">
-                <DollarSign className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
+                <Wallet aria-hidden="true" className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
                 <p className="text-zinc-400">{hasRange ? "No transactions in this date range." : "No transactions recorded yet."}</p>
               </div>
             ) : (
-              <AnimatePresence>
-                {visibleTransactions.map((tx, i) => {
-                  const payment = readGigPayment(tx.description);
-                  const title = payment?.title ?? tx.description;
-                  return (
-                    <motion.div
-                      initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.035 * Math.min(i, 5) }}
-                      key={tx.id}
-                      className="setroom-ledger-row flex flex-col justify-between gap-2 py-3 md:flex-row md:items-center md:gap-4"
-                    >
-                      <div className="flex items-start md:items-center gap-4 flex-1 min-w-0">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 mt-1 md:mt-0 ${tx.type === 'INCOME' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
-                          {tx.type === 'INCOME' ? <ArrowUpRight className="w-5 h-5" /> : <ArrowDownRight className="w-5 h-5" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          {payment ? (
-                            <Link href={`/dashboard/gigs/${encodeURIComponent(payment.gigId)}`} className="break-words font-medium text-brand-200 hover:underline">{title}</Link>
-                          ) : <p className="break-words font-medium text-zinc-200">{title}</p>}
-                          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                            {payment && <span className="rounded-md bg-brand-400/15 px-2 py-0.5 font-medium text-brand-200">Gig Payment</span>}
-                            <time dateTime={tx.date}>{new Date(tx.date).toLocaleDateString(undefined, { dateStyle: "medium" })}</time>
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between md:justify-end shrink-0 w-full md:w-auto pl-14 md:pl-0 mt-3 md:mt-0 max-md:mt-0 max-md:pl-0">
-                        <p className={`setroom-ledger-amount min-w-0 wrap-anywhere font-bold ${tx.type === 'INCOME' ? 'text-emerald-400' : 'text-red-400'}`}>
-                          {tx.type === 'INCOME' ? '+' : '-'}${tx.amount.toFixed(2)}
-                        </p>
-                        {bandRole === "ADMIN" && (
-                          <div className="transition-opacity flex items-center gap-2 md:border-l md:border-zinc-800 md:pl-4 md:ml-4">
-                            <button aria-label={`Edit ${title}`} onClick={() => openModal(tx)} className="workspace-icon-button"><Edit2 className="size-4" /></button>
-                            <button aria-label={`Delete ${title}`} onClick={() => handleDelete(tx.id)} className="workspace-icon-button hover:text-red-300"><Trash2 className="size-4" /></button>
+              <>
+                <div className={`${ledger.columns} ${bandRole === "ADMIN" ? ledger.withActions : ""}`} aria-hidden="true">
+                  <span>Transaction</span><span>Type</span><span>Date</span><span>Amount</span>
+                </div>
+                <ul className={`${ledger.list} ${bandRole === "ADMIN" ? ledger.withActions : ""}`} role="list">
+                  <AnimatePresence>
+                    {visibleTransactions.map((tx, i) => {
+                      const payment = readGigPayment(tx.description);
+                      const title = payment?.title ?? tx.description;
+                      const income = tx.type === "INCOME";
+                      return (
+                        <motion.li
+                          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.035 * Math.min(i, 5) }}
+                          key={tx.id} className={ledger.row} data-entry={income ? "income" : "expense"}
+                        >
+                          <div className={`${ledger.entry} text-sm font-semibold`}>
+                            {payment ? (
+                              <Link href={`/dashboard/gigs/${encodeURIComponent(payment.gigId)}`}>{title}</Link>
+                            ) : <p>{title}</p>}
                           </div>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
+                          <span className={ledger.kind}>
+                            {income ? <ArrowUpRight aria-hidden="true" className="size-3" /> : <ArrowDownRight aria-hidden="true" className="size-3" />}
+                            {payment ? "Gig payment" : income ? "Income" : "Expense"}
+                          </span>
+                          <time className={ledger.date} dateTime={tx.date}>{new Date(tx.date).toLocaleDateString(undefined, { dateStyle: "medium" })}</time>
+                          <span className={ledger.amount}>{income ? "+" : "-"}{formatMYR(tx.amount)}</span>
+                          {bandRole === "ADMIN" && (
+                            <div className={ledger.actions}>
+                              <button type="button" aria-label={`Edit ${title}`} onClick={() => openModal(tx)} className="workspace-icon-button"><Edit2 className="size-4" /></button>
+                              <button type="button" aria-label={`Delete ${title}`} onClick={() => handleDelete(tx.id)} className="workspace-icon-button hover:text-red-300"><Trash2 className="size-4" /></button>
+                            </div>
+                          )}
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
+                </ul>
+              </>
             )}
           </div>
         </motion.div>
       </>}
 
       {isModalOpen && (
-        <WorkspaceDialog title={editingTx ? "Edit Transaction" : "Record Transaction"} busy={isSubmitting} onDismiss={() => setIsModalOpen(false)}>
+        <WorkspaceDialog title={editingTx ? "Edit transaction" : "Add transaction"} busy={isSubmitting} onDismiss={() => setIsModalOpen(false)}>
             <form onSubmit={handleSubmit} className="space-y-4">
               {editingPayment ? <p className="text-sm text-brand-200">Gig Payment · Income</p> : <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 ml-1">Type</label>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setType('INCOME')} className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-colors ${type === 'INCOME' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'glass text-zinc-400'}`}>Income</button>
-                  <button type="button" onClick={() => setType('EXPENSE')} className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-colors ${type === 'EXPENSE' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'glass text-zinc-400'}`}>Expense</button>
+                <span id="finances-type" className="text-xs font-medium text-zinc-300 ml-1">Type</span>
+                <div className="flex gap-2" role="group" aria-labelledby="finances-type">
+                  <button type="button" aria-pressed={type === "INCOME"} onClick={() => setType('INCOME')} className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-colors ${type === 'INCOME' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'glass text-zinc-400'}`}>Income</button>
+                  <button type="button" aria-pressed={type === "EXPENSE"} onClick={() => setType('EXPENSE')} className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-colors ${type === 'EXPENSE' ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'glass text-zinc-400'}`}>Expense</button>
                 </div>
               </div>}
 
               <div className="space-y-1.5">
-                <label htmlFor="finances-amount" className="text-xs font-medium text-zinc-300 ml-1">Amount ($)</label>
-                <input id="finances-amount" type="number" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="0.00" />
+                <label htmlFor="finances-amount" className="text-xs font-medium text-zinc-300 ml-1">Amount (RM)</label>
+                <input id="finances-amount" type="number" min="0.01" max="100000000" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="0.00" />
               </div>
 
               <div className="space-y-1.5">

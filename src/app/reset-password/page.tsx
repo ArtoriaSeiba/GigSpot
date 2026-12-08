@@ -51,17 +51,17 @@ function ResetForm() {
 
   return (
     <AuthLayout title={saved ? "Password Updated" : "Reset Password"}
-      description={saved ? "Sign in with your new password." : token ? "Choose a new password for your GigSpot account." : "This reset link is missing its token. Request a new link."}>
+      description={saved ? "Sign in with your new password." : token ? "Choose a new password for your GigSpot account." : "This password reset link is incomplete. Request a new one."}>
       {!saved && token && (
         <form onSubmit={submit} className="space-y-4">
           {error && <AuthMessage>{error}</AuthMessage>}
           <PasswordField id="password" label="New Password" isNew />
           <PasswordField id="confirmation" label="Confirm New Password" isNew />
-          <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Saving…" : "Update Password"}</button>
+          <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Saving…" : "Update password"}</button>
         </form>
       )}
-      {!saved && <Link href={authHref("/forgot-password", callback)} className="block text-sm text-brand-200 hover:underline">Request A New Link</Link>}
-      <Link href={authHref("/login", callback)} className={saved ? "workspace-primary" : "block text-sm font-semibold text-brand-200 hover:underline"}>Back To Sign In</Link>
+      {!saved && <Link href={authHref("/forgot-password", callback)} className="block text-sm text-brand-200 hover:underline">Request a new link</Link>}
+      <Link href={authHref("/login", callback)} className={saved ? "workspace-primary" : "block text-sm font-semibold text-brand-200 hover:underline"}>Back to sign in</Link>
     </AuthLayout>
   );
 }

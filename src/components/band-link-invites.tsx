@@ -66,7 +66,7 @@ function InviteHistory({ revision }: { revision: number }) {
           <button type="button" className="workspace-secondary" onClick={() => {
             setResult(undefined);
             setAttempt((value) => value + 1);
-          }}>Try Again</button>
+          }}>Try again</button>
         </p>
       )}
       {current?.data && (
@@ -82,7 +82,7 @@ function InviteHistory({ revision }: { revision: number }) {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button type="button" disabled={page === 1} onClick={() => setPage((value) => value - 1)} className="workspace-secondary">Previous</button>
               <span className="px-2 text-sm text-zinc-400">Page {page}</span>
-              <button type="button" disabled={!current.data.hasNextPage} onClick={() => setPage((value) => value + 1)} className="workspace-secondary">Next</button>
+              <button type="button" disabled={!current.data.hasNextPage} onClick={() => setPage((value) => value + 1)} className="workspace-secondary">Show older invites</button>
             </div>
           )}
         </>
@@ -191,13 +191,13 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
       <section className="workspace-panel space-y-3" aria-labelledby="band-link-invites">
         <div className="flex items-center justify-between gap-3">
           <h2 id="band-link-invites" className="text-xl font-semibold">Invite Links</h2>
-          <button type="button" onClick={refreshLists} className="workspace-icon-button" aria-label="Refresh Invite Links" title="Refresh Invite Links">
+          <button type="button" onClick={refreshLists} className="workspace-icon-button" aria-label="Refresh invite links" title="Refresh invite links">
             <RefreshCw aria-hidden="true" className="size-4" />
           </button>
         </div>
         {listError && <p role="alert" className="text-sm text-red-300">Could not refresh the invite list. Try refreshing again.</p>}
         {!invites && !listError && <p role="status" className="text-sm text-zinc-400">Loading Invite Links…</p>}
-        {invites?.length === 0 && <p className="text-sm text-zinc-400">No pending invite links. Use Invite Member to create one.</p>}
+        {invites?.length === 0 && <p className="text-sm text-zinc-400">No pending invite links. Select Invite member to create one.</p>}
         {Boolean(invites?.length) && (
           <ul className="divide-y divide-white/10 max-md:max-h-80 max-md:overflow-y-auto">
             {invites?.map((invite) => (
@@ -208,8 +208,8 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
                     <button type="button" className="workspace-secondary" onClick={() => {
                       setActionError("");
                       setSelected(invite);
-                    }}>Share Link</button>
-                    <button type="button" className="workspace-secondary" onClick={() => void copy(invite.path!)}>Copy Link</button>
+                    }}>Share link</button>
+                    <button type="button" className="workspace-secondary" onClick={() => void copy(invite.path!)}>Copy link</button>
                     <button type="button" className="workspace-secondary text-red-200" onClick={() => {
                       setActionError("");
                       setRevoking(invite);
@@ -230,7 +230,7 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
       </section>
 
       {(open || selected) && (
-        <WorkspaceDialog title="Invite Member" busy={busy} onDismiss={closeCreator}>
+        <WorkspaceDialog title="Invite member" busy={busy} onDismiss={closeCreator}>
           <div className="space-y-5">
             <div className="workspace-row flex min-w-0 items-center gap-3 rounded-xl border p-3.5 max-md:gap-2 max-md:p-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-brand-300/20 bg-brand-400/15 text-brand-100">
@@ -238,7 +238,7 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
               </span>
               <div className="min-w-0">
                 <p className="break-words font-semibold leading-tight text-zinc-100">{bandName}</p>
-                <p className="mt-1 text-sm text-zinc-400">Musician Access</p>
+                <p className="mt-1 text-sm text-zinc-400">Musician access</p>
               </div>
             </div>
 
@@ -254,20 +254,20 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
                 </div>
                 {!shareUrl && (
                   <p id="invite-whatsapp-availability" className="rounded-xl border border-brand-300/20 bg-brand-400/10 p-3 text-sm leading-relaxed text-zinc-200">
-                    WhatsApp sharing is available from GigSpot’s public HTTPS address. Use Copy Link to test this invite on this computer.
+                    WhatsApp sharing is available from GigSpot’s public HTTPS address. Use Copy link to test this invite on this computer.
                   </p>
                 )}
                 <div className="flex flex-col gap-2 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
                   <button type="button" onClick={() => void copy(invitePath)} className={shareUrl ? "workspace-secondary" : "workspace-primary"}>
-                    <Copy aria-hidden="true" className="size-4" /> Copy Link
+                    <Copy aria-hidden="true" className="size-4" /> Copy link
                   </button>
                   {shareUrl ? (
                     <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="workspace-primary">
-                      <MessageCircle aria-hidden="true" className="size-4" /> Share On WhatsApp
+                      <MessageCircle aria-hidden="true" className="size-4" /> Share on WhatsApp
                     </a>
                   ) : (
                     <button type="button" disabled aria-describedby="invite-whatsapp-availability" className="workspace-secondary">
-                      <MessageCircle aria-hidden="true" className="size-4" /> Share On WhatsApp
+                      <MessageCircle aria-hidden="true" className="size-4" /> Share on WhatsApp
                     </button>
                   )}
                 </div>
@@ -277,21 +277,21 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
             ) : (
               <>
                 <div className="space-y-2">
-                  <p className="text-sm leading-relaxed text-zinc-300">Create a link to share with one bandmate.</p>
+                  <p className="text-sm leading-relaxed text-zinc-300">Create a single-use link for one bandmate. It expires in 7 days.</p>
                   <ul className="flex flex-wrap gap-2 text-xs font-medium text-zinc-200">
                     <li className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5">
-                      <UserRound aria-hidden="true" className="size-3.5 text-brand-200" /> Single Use
+                      <UserRound aria-hidden="true" className="size-3.5 text-brand-200" /> Single use
                     </li>
                     <li className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5">
-                      <Clock3 aria-hidden="true" className="size-3.5 text-brand-200" /> Expires In 7 Days
+                      <Clock3 aria-hidden="true" className="size-3.5 text-brand-200" /> Expires in 7 days
                     </li>
                   </ul>
-                  <p className="text-xs leading-relaxed text-zinc-400">Create the link to see Copy Link and Share On WhatsApp.</p>
+                  <p className="text-xs leading-relaxed text-zinc-400">Once created, you can copy the link or share it on WhatsApp.</p>
                 </div>
                 <div className="flex flex-col gap-2 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
                   <button type="button" className="workspace-secondary" disabled={busy} onClick={closeCreator}>Cancel</button>
                   <button type="button" className="workspace-primary" disabled={busy} onClick={() => void createInvite()}>
-                    <Link2 aria-hidden="true" className="size-4" /> {busy ? "Creating Link…" : "Create Invite Link"}
+                    <Link2 aria-hidden="true" className="size-4" /> {busy ? "Creating Link…" : "Create invite link"}
                   </button>
                 </div>
               </>
@@ -302,13 +302,13 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
       )}
 
       {revoking && (
-        <WorkspaceDialog title="Revoke Invite Link?" busy={busy} onDismiss={() => setRevoking(null)}>
+        <WorkspaceDialog title="Revoke invite link?" busy={busy} onDismiss={() => setRevoking(null)}>
           <div className="space-y-4">
             <p className="text-sm text-zinc-300">Anyone you shared this link with will need a new invite.</p>
             {actionError && <p role="alert" className="text-sm text-red-300">{actionError}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="button" className="workspace-secondary" disabled={busy} onClick={() => setRevoking(null)}>Cancel</button>
-              <button type="button" className="workspace-danger" disabled={busy} onClick={() => void revokeInvite()}>{busy ? "Revoking…" : "Revoke Link"}</button>
+              <button type="button" className="workspace-danger" disabled={busy} onClick={() => void revokeInvite()}>{busy ? "Revoking…" : "Revoke link"}</button>
             </div>
           </div>
         </WorkspaceDialog>

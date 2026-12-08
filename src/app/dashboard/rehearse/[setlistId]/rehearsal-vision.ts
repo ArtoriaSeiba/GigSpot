@@ -10,6 +10,7 @@ export function handLandmarkerOptions(delegate: "CPU" | "GPU"): HandLandmarkerOp
       delegate,
     },
     runningMode: "VIDEO",
+    // Consider both candidates so the nearer-to-camera strumming hand cannot crowd out the fretting hand.
     numHands: 2,
     minHandDetectionConfidence: 0.35,
     minHandPresenceConfidence: 0.35,

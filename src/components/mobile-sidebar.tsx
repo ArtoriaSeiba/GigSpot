@@ -30,7 +30,7 @@ export function MobileSidebar({ user, bandRole, activeBandId }: MobileSidebarPro
   return (
     <div className="setroom-handset-rail workspace-rail relative z-40 flex shrink-0 items-center gap-2 border-b px-3 py-2 md:flex-wrap xl:hidden">
       <GigSpotBrand href="/dashboard" className="gap-1.5 text-base" />
-      <div className="ml-auto min-w-0 max-w-60 flex-1">
+      <div className="ml-auto min-w-0 max-w-60 flex-1 max-md:w-fit max-md:max-w-44 max-md:flex-initial">
         <BandSwitcher activeBandId={activeBandId} />
       </div>
       <DashboardBottomNav more={

@@ -1,0 +1,41 @@
+.cabinet {
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid #765a3c;
+  border-radius: 1rem;
+  background: #191619;
+}
+
+.faceplate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .65rem .8rem;
+  border: 1px solid #82603c;
+  border-radius: .55rem .55rem .3rem .3rem;
+  background: linear-gradient(105deg, #503727, #2b2324);
+  color: #f8d397;
+}
+
+.grille {
+  min-width: 0;
+  flex: 1;
+  padding: .35rem;
+  border: 1px solid #493829;
+  border-radius: .3rem .3rem .55rem .55rem;
+  background: radial-gradient(circle, #d19c5320 .65px, transparent 1.15px) 0 0 / 5px 5px, #151419;
+}
+
+.grille > div {
+  padding-inline: .25rem;
+  border-radius: .3rem;
+  background: #19171bf2;
+}
+
+.grille p:only-child { padding: .6rem; }
+
+.pastRow[class] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}

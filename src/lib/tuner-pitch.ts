@@ -16,6 +16,8 @@ export function centsFromNote(hz: number, midi: number, reference: number) {
   return Math.round(1200 * Math.log2(hz / noteFrequency(midi, reference)));
 }
 
+export const MIN_TUNER_LEVEL = 0.00025;
+
 export function makePitchDetector(sampleRate: number, frameSize: number) {
   // Work at a lower sample rate so the longer bass periods stay inexpensive.
   const stride = Math.max(1, Math.round(sampleRate / 22050));
@@ -41,7 +43,7 @@ export function makePitchDetector(sampleRate: number, frameSize: number) {
       energy += sample * sample;
     }
     const mean = sum / signal.length;
-    if (Math.sqrt(Math.max(0, energy / signal.length - mean * mean)) < 0.003) return null;
+    if (Math.sqrt(Math.max(0, energy / signal.length - mean * mean)) < MIN_TUNER_LEVEL) return null;
 
     // YIN cumulative mean normalized difference.
     let running = 0;
@@ -55,10 +57,16 @@ export function makePitchDetector(sampleRate: number, frameSize: number) {
       running += squared;
       difference[lag] = running ? squared * lag / running : 1;
     }
+    // Prefer a strong first periodic minimum; quiet decaying strings may
+    // only produce a moderately confident minimum. Require a local trough.
+    let best = -1;
     for (let lag = minLag; lag < maxLag; lag++) {
-      if (difference[lag] >= 0.15) continue;
-      while (lag < maxLag && difference[lag + 1] < difference[lag]) lag++;
-      if (lag === maxLag) return null;
+      if (difference[lag] > difference[lag - 1] || difference[lag] >= difference[lag + 1]) continue;
+      if (difference[lag] < 0.18) { best = lag; break; }
+      if (difference[lag] < 0.27 && (best < 0 || difference[lag] < difference[best] * 0.72)) best = lag;
+    }
+    if (best > 0) {
+      const lag = best;
       const left = difference[lag - 1];
       const center = difference[lag];
       const right = difference[lag + 1];

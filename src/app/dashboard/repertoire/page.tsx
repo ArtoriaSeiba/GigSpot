@@ -9,6 +9,8 @@ import { SongRehearsalDetails } from "@/components/song-rehearsal-details";
 import { matchesSongSearch, workspaceErrorMessage, workspaceMutation, workspaceRequest, type BandRole } from "@/lib/workspace-requests";
 import { SongEditor, type RepertoireSong as Song, type SongDraft } from "./song-editor";
 
+import styles from "./panel.module.css";
+
 type Library =
   | { status: "loading" | "error" | "no-band" }
   | { status: "ready"; songs: Song[]; isAdmin: boolean };
@@ -124,10 +126,11 @@ export default function RepertoirePage() {
           <span className="showprint-label">Songbook</span><h1>Repertoire</h1>
           <p>Browse your band’s songs, keys, and tempos.</p>
         </div>
-        {isAdmin && <button type="button" className="workspace-primary shrink-0" onClick={() => openEditor(null)}><Plus aria-hidden="true" className="size-5" /> Add Song</button>}
+        {isAdmin && <button type="button" className="workspace-primary shrink-0" onClick={() => openEditor(null)}><Plus aria-hidden="true" className="size-5" /> Add song</button>}
       </header>
 
-      <section className="setroom-songbook workspace-panel space-y-4 max-md:space-y-2" aria-label="Band Songs">
+      <section className={`setroom-songbook workspace-panel space-y-4 max-md:space-y-2 ${styles.songbook}`} aria-labelledby="band-songs-heading">
+        <h2 className={styles.masthead} id="band-songs-heading"><Music aria-hidden="true" className="size-4" /> Band Songs</h2>
         {library.status === "loading" && <p role="status" className="text-sm text-zinc-400">Loading Repertoire…</p>}
         {library.status === "error" && (
           <>
@@ -135,13 +138,13 @@ export default function RepertoirePage() {
             <button type="button" className="workspace-secondary" onClick={() => {
               setLibrary({ status: "loading" });
               setAttempt((value) => value + 1);
-            }}>Try Again</button>
+            }}>Try again</button>
           </>
         )}
         {library.status === "no-band" && (
           <>
             <h2 className="font-semibold">Join Or Create A Band To Use The Repertoire</h2>
-            <Link href="/dashboard" className="workspace-secondary">Go To Dashboard</Link>
+            <Link href="/dashboard" className="workspace-secondary">Go to dashboard</Link>
           </>
         )}
         {library.status === "ready" && songs.length === 0 && (
@@ -155,7 +158,7 @@ export default function RepertoirePage() {
           <>
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
               <label className="grid w-full max-w-sm gap-2 text-sm font-medium">
-                <span>Find A Song</span>
+                <span>Search songs</span>
                 <span className="relative block">
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 size-4 text-zinc-400" />
                   <input className="workspace-input pl-9" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title or artist" />
@@ -164,14 +167,14 @@ export default function RepertoirePage() {
               <p role="status" className="py-1 text-sm tabular-nums text-zinc-400">{results.length} {results.length === 1 ? "song" : "songs"}{query.trim() && ` of ${songs.length}`}</p>
             </div>
             {results.length === 0 && <p className="text-sm text-zinc-300">No matching songs. Try another title or artist.</p>}
-            <ol className="setroom-tracks">
+            <ol className={`setroom-tracks ${styles.tracks}`}>
               {results.map((song, index) => (
                 <li key={song.id}>
                   <button type="button" aria-haspopup="dialog" aria-label={`View Song Details for ${song.title}`}
                     className="setroom-track group w-full text-left"
                     onClick={() => setViewing(song)}
                   >
-                    <span className="setroom-track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="setroom-track-index text-center" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                     <span className="setroom-track-name min-w-0">
                       <span className="block wrap-break-word font-semibold group-hover:text-brand-100">{song.title}</span>
                       {song.artist && <span className="block wrap-break-word text-sm text-zinc-400">{song.artist}</span>}
@@ -192,7 +195,7 @@ export default function RepertoirePage() {
       </section>
 
       {editing !== undefined && (
-        <WorkspaceDialog title={editing ? "Edit Song" : "Add Song"} busy={isSaving} wide onDismiss={() => setEditing(undefined)}>
+        <WorkspaceDialog title={editing ? "Edit song" : "Add song"} busy={isSaving} wide onDismiss={() => setEditing(undefined)}>
           <SongEditor song={editing} focusChart={focusChart} busy={isSaving} error={formError} onSave={(draft) => void saveSong(draft)} onCancel={() => setEditing(undefined)} />
         </WorkspaceDialog>
       )}
@@ -202,15 +205,15 @@ export default function RepertoirePage() {
           <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-white/10 pb-4">
             {viewing.artist && <p className="w-full wrap-break-word text-sm text-zinc-400">{viewing.artist}</p>}
             <Link href={`/dashboard/rehearse/${encodeURIComponent(viewing.id)}`} className="workspace-secondary">
-              <Guitar aria-hidden="true" className="size-4" /> Launch AR
+              <Guitar aria-hidden="true" className="size-4" /> Practice in AR
             </Link>
             {isAdmin && (
               <>
                 <button type="button" className="workspace-secondary" onClick={() => {
                   setViewing(undefined);
                   openEditor(viewing);
-                }}><Pencil aria-hidden="true" className="size-4" /> Edit Song</button>
-                <button type="button" className="workspace-icon-button ml-auto hover:text-red-300" aria-label="Delete Song" onClick={() => {
+                }}><Pencil aria-hidden="true" className="size-4" /> Edit song</button>
+                <button type="button" className="workspace-icon-button ml-auto hover:text-red-300" aria-label="Delete song" onClick={() => {
                   setViewing(undefined);
                   setFormError("");
                   setDeleting(viewing);
@@ -224,12 +227,12 @@ export default function RepertoirePage() {
       )}
 
       {deleting && (
-        <WorkspaceDialog title="Delete Song?" busy={isSaving} onDismiss={() => setDeleting(undefined)}>
+        <WorkspaceDialog title="Delete song?" busy={isSaving} onDismiss={() => setDeleting(undefined)}>
           <p className="text-sm text-zinc-300"><strong>{deleting.title}</strong> will be removed from the repertoire and all setlists.</p>
           {formError && <p role="alert" className="mt-3 text-sm text-red-300">{formError}</p>}
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             <button type="button" className="workspace-secondary" disabled={isSaving} onClick={() => setDeleting(undefined)}>Cancel</button>
-            <button type="button" className="workspace-danger" disabled={isSaving} onClick={() => void deleteSong(deleting)}>{isSaving ? "Deleting…" : "Delete Song"}</button>
+            <button type="button" className="workspace-danger" disabled={isSaving} onClick={() => void deleteSong(deleting)}>{isSaving ? "Deleting…" : "Delete song"}</button>
           </div>
         </WorkspaceDialog>
       )}

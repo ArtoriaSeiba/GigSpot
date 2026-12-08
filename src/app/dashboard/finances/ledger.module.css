@@ -1,0 +1,101 @@
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(9rem, 14vw, 17rem) 7.5rem minmax(7rem, 10rem) var(--ledger-action-width, 0px);
+  grid-template-areas: "entry kind date amount actions";
+  align-items: center;
+  gap: .75rem;
+  padding-inline: clamp(.65rem, 2vw, 1rem);
+}
+.list,
+.columns { --ledger-action-width: 0px; }
+.withActions { --ledger-action-width: 6rem; }
+.columns:not(.withActions), .list:not(.withActions) .row { column-gap: 0; }
+.columns:not(.withActions) > *, .list:not(.withActions) .row > * { margin-inline-end: .65rem; }
+.columns {
+  padding-block: .65rem;
+  background: #242027;
+  color: #c7bac0;
+  font: 650 .68rem/1.25 var(--show-mono);
+  text-transform: uppercase;
+  letter-spacing: .085em;
+}
+.columns > :first-child { grid-area: entry; }
+.columns > :nth-child(2) { grid-area: kind; }
+.columns > :nth-child(3) { grid-area: date; }
+.columns > :last-child { grid-area: amount; text-align: end; }
+.list, .columns { margin: 0; }
+.list { list-style: none; padding: 0; }
+.row {
+  min-height: 4rem;
+  padding-block: .55rem;
+  border-bottom: 1px solid var(--gig-stroke);
+  background: #1a181e;
+}
+.row:nth-child(even) { background: #1d1b21; }
+.row:last-child { border-bottom: 0; }
+.entry { grid-area: entry; min-width: 0; overflow-wrap: anywhere; }
+.entry a { color: var(--color-brand-100); text-decoration: underline; text-decoration-color: #b98e5870; text-underline-offset: .23em; }
+.entry a:hover { text-decoration-color: currentColor; }
+.kind {
+  grid-area: kind;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  border-radius: .4rem;
+  padding: .22rem .45rem;
+  background: #ffffff0a;
+  color: #c7bfc4;
+  font-size: .73rem;
+  white-space: nowrap;
+}
+.kind svg { color: #b3d9c8; }
+.row[data-entry="expense"] .kind svg { color: #e9b5b9; }
+.date { grid-area: date; color: #c4b9be; font-size: .8rem; }
+.amount {
+  grid-area: amount;
+  justify-self: end;
+  min-width: 0;
+  text-align: end;
+  font: 700 .92rem/1.3 var(--show-mono);
+  color: #a2e9cb;
+  overflow-wrap: anywhere;
+}
+.row[data-entry="expense"] .amount { color: #f0b1b9; }
+.actions { grid-area: actions; display: flex; justify-content: flex-end; gap: .2rem; }
+.actions button { flex-shrink: 0; }
+.frame {
+  container: finance-ledger / inline-size;
+  overflow: hidden;
+  border: 1px solid var(--gig-stroke);
+  border-radius: .7rem;
+}
+.frame:focus-visible { outline: 2px solid var(--show-accent); outline-offset: 2px; }
+@container finance-ledger (width < 45rem) {
+  .columns { display: none; }
+  .row,
+  .list:not(.withActions) .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    grid-template-areas: "entry amount" "kind date";
+    gap: .45rem .6rem;
+    padding-block: .75rem;
+  }
+  .withActions .row { grid-template-areas: "entry amount" "kind date" ". actions"; }
+  .list:not(.withActions) .row > * { margin-inline-end: 0; }
+  .date { text-align: end; }
+}
+
+@container finance-ledger (width >= 45rem) {
+  .columns > :nth-child(2),
+  .list:not(.withActions) .row > .kind,
+  .row > .kind { justify-self: center; margin-inline: 0; }
+}
+
+/* At standard phone widths, the metadata and actions share a line. */
+@container finance-ledger (22rem <= width < 45rem) {
+  .withActions .row {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    grid-template-areas: "entry entry amount" "kind date actions";
+  }
+}

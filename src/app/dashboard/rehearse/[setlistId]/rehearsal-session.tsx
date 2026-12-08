@@ -78,7 +78,7 @@ export function RehearsalSession({ id, gigId }: { id: string; gigId?: string }) 
                 <button type="button" className="workspace-secondary" onClick={() => {
                   setState({ status: "loading" });
                   setAttempt((current) => current + 1);
-                }}>Try Again</button>
+                }}>Try again</button>
               </>
             )}
             {state.status === "ready" && (

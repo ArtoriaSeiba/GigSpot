@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AudioLines, Guitar, Maximize2, Mic, Music2, Square } from "lucide-react";
+import { AudioLines, Check, Guitar, Maximize2, Mic, Music2, Square } from "lucide-react";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
 import { useTuner } from "@/components/use-tuner";
-import { centsFromNote, nearestNote, noteFrequency, noteName } from "@/lib/tuner-pitch";
+import { MIN_TUNER_LEVEL, centsFromNote, nearestNote, noteFrequency, noteName } from "@/lib/tuner-pitch";
 import { tunerInstruments } from "@/lib/tuner-presets";
 
 const referencePitches = [432, 438, 439, 440, 441, 442, 443, 444];
@@ -15,13 +15,13 @@ function PitchMeter({ cents, tuned, compact }: { cents: number | null; tuned: bo
     <div aria-hidden="true">
       <div className={`relative flex items-end justify-between rounded-t-lg border border-white/10 bg-black/20 px-3 pb-2 ${compact ? "h-7" : "h-10 sm:h-12"}`}>
         <div className="relative flex h-full w-full items-end justify-between">
-          <span className="absolute inset-y-0 left-[47%] w-[6%] rounded-b bg-emerald-400/15" />
+          <span className="absolute inset-y-0 left-[45%] w-[10%] rounded-b bg-emerald-400/15" />
           {meterTicks.map((tick) => (
             <span key={tick} className={`w-px ${tick === 0 ? "h-3/4 bg-emerald-300/80" : tick % 5 === 0 ? "h-1/2 bg-brand-200/45" : "h-1/4 bg-brand-200/20"}`} />
           ))}
           {cents !== null && (
             <span
-              className={`absolute inset-y-0 w-1 -translate-x-1/2 rounded-full transition-[left,background-color] duration-100 motion-reduce:transition-none ${tuned ? "bg-emerald-300 shadow-[0_0_14px_#6ee7b7]" : "bg-brand-100 shadow-[0_0_14px_#f3b65b]"}`}
+              className={`absolute inset-y-0 w-1 -translate-x-1/2 rounded-full transition-[left,background-color] duration-500 ease-out motion-reduce:transition-none ${tuned ? "bg-emerald-300 shadow-[0_0_14px_#6ee7b7]" : "bg-brand-100 shadow-[0_0_14px_#f3b65b]"}`}
               style={{ left: `${50 + Math.max(-50, Math.min(50, cents))}%` }}
             />
           )}
@@ -35,7 +35,6 @@ function PitchMeter({ cents, tuned, compact }: { cents: number | null; tuned: bo
 }
 
 export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }: { compact?: boolean; cameraActive?: boolean; onOpen?: () => void }) {
-  const { state, start, stop } = useTuner(cameraActive ? 170 : 85);
   const [expanded, setExpanded] = useState(false);
   const [full, setFull] = useState(false);
   const [instrumentIndex, setInstrumentIndex] = useState(0);
@@ -43,6 +42,8 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
   const [reference, setReference] = useState(440);
   const [loaded, setLoaded] = useState(false);
+  const tuningKey = [instrumentIndex, presetIndex, reference].join(":");
+  const { state, start, stop } = useTuner(cameraActive ? 170 : 85, reference, tuningKey);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
@@ -77,14 +78,18 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
     ? autoTarget : undefined;
   const guide = targetIndex !== null ? notes[targetIndex] : preset ? autoMatch : midi;
   const cents = hz !== null && guide != null ? centsFromNote(hz, guide, reference) : null;
-  const tuned = cents !== null && Math.abs(cents) <= 3;
+  const held = state.status === "listening" && state.held;
+  const confirmed = state.status === "listening" && state.tuningKey === tuningKey ? state.confirmed : [];
+  const tuned = state.status === "listening" && state.tuningKey === tuningKey && guide != null && state.lockedNote === guide && cents !== null && Math.abs(cents) <= 8;
+  const settling = !held && cents !== null && Math.abs(cents) <= 5 && !tuned;
+  const tunedCount = notes.filter((note) => confirmed.includes(note)).length;
   const active = state.status === "starting" || state.status === "listening";
   const actionLabel = state.status === "starting" ? "Cancel" : active ? "Stop Tuner" : "Start Tuner";
-  const status = cents === null
+  const status = tuned ? "Tuning confirmed" : held ? "Last Reading" : settling ? "Almost tuned" : cents === null
     ? hz !== null ? "Outside Preset" : state.status === "listening" ? "Pluck One String" : "Ready To Tune"
-    : tuned ? "In Tune" : cents < 0 ? "Flat" : "Sharp";
-  const hint = cents !== null
-    ? tuned ? "Pitch is centered" : cents < 0 ? "Raise the pitch" : "Lower the pitch"
+    : cents < 0 ? "Flat" : "Sharp";
+  const hint = tuned ? "String tuned - move to the next string" : settling ? "Keep plucking the same string" : held ? "Pluck again to update" : cents !== null
+    ? cents < 0 ? "Raise the pitch" : "Lower the pitch"
     : hz !== null ? "Choose a string or use Chromatic" : "Play one note at a time";
 
   function renderReadout(isCompact: boolean) {
@@ -92,8 +97,8 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
       <div className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border ${tuned ? "border-emerald-400/35" : "border-brand-400/20"} ${isCompact ? "bg-[#1d191e] p-3" : "bg-linear-to-b from-[#302521] via-[#211c21] to-[#151418] px-3 pt-3 pb-2 shadow-[inset_0_1px_0_#f3b65b20] sm:px-6 sm:pt-4 sm:pb-5"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10px] font-semibold tracking-[.17em] text-brand-200 uppercase">Pitch Monitor</span>
-          <p className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${tuned ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-brand-300/20 bg-brand-300/10 text-brand-100"}`}>
-            <span className={`size-1.5 shrink-0 rounded-full ${tuned ? "bg-emerald-300 shadow-[0_0_9px_#6ee7b7]" : "bg-brand-300"}`} />
+          <p className={`inline-flex min-w-[9rem] justify-center items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${tuned ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-brand-300/20 bg-brand-300/10 text-brand-100"}`}>
+            {tuned ? <Check className="size-4" aria-hidden="true" /> : <span className="size-1.5 shrink-0 rounded-full bg-brand-300" />}
             {status}
           </p>
         </div>
@@ -107,7 +112,7 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
         <PitchMeter cents={cents} tuned={tuned} compact={isCompact} />
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/10 pt-2 text-xs text-zinc-300">
           <p>{hint}</p>
-          {cents !== null && <p className="font-mono font-semibold text-brand-100 tabular-nums">{`${cents > 0 ? "+" : ""}${cents} cents`}</p>}
+          {cents !== null && <p className="min-w-[6ch] text-center font-mono font-semibold text-brand-100 tabular-nums">{`${cents > 0 ? "+" : ""}${cents} cents`}</p>}
           {(preset || guide != null) && (
             <p className="font-mono tabular-nums">
               Target: <span className="font-semibold text-brand-100">{guide == null ? "Auto" : noteName(guide)}</span>
@@ -134,6 +139,7 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
             {state.status === "starting" ? "Waiting for microphone permission…" : state.status === "listening" ? "Microphone On" : state.status === "error" ? "Microphone Unavailable" : "Microphone Off"}
           </p>
         </div>
+        {state.status === "listening" && <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400"><span className="max-w-full truncate" title={state.device}>{state.device}</span><meter aria-label="Microphone input level" min={0} max={1} value={Math.min(1, state.level * 25)} className="h-2 w-24 accent-brand-300" /><span>{state.level < MIN_TUNER_LEVEL ? "Very quiet input" : "Input detected"}</span></div>}
         {state.status === "error" && <p role="alert" className="text-sm text-red-300">{state.message}</p>}
       </div>
     );
@@ -150,18 +156,18 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
               <div className="space-y-2.5 border-t border-white/10 pt-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-1">
                   <h3 className="text-sm font-semibold">Target String</h3>
-                  <p className="text-xs text-zinc-400">Use Auto or select a string</p>
+                  <p className="text-xs text-zinc-400">{tunedCount === notes.length ? "All strings checked" : `${tunedCount} / ${notes.length} strings tuned`}</p>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5 min-[360px]:grid-cols-4">
                   <button type="button" aria-pressed={targetIndex === null} className="workspace-secondary min-h-11 min-w-0 justify-center px-1.5 aria-pressed:border-brand-300/60 aria-pressed:bg-brand-300/20 max-md:min-h-11" onClick={() => setTargetIndex(null)}>Auto</button>
                   {notes.map((note, index) => (
                     <button key={index} type="button"
-                      aria-label={`String ${notes.length - index}, ${noteName(note)}`}
+                      aria-label={`String ${notes.length - index}, ${noteName(note)}${confirmed.includes(note) ? ", tuned" : ""}`}
                       aria-pressed={targetIndex === index}
-                      className={`workspace-secondary min-h-11 min-w-0 flex-col justify-center gap-0.5 px-1.5 aria-pressed:border-brand-300/60 aria-pressed:bg-brand-300/20 ${targetIndex === null && autoMatch === note ? "border-emerald-300/45" : ""}`}
+                      className={`workspace-secondary min-h-11 min-w-0 flex-col justify-center gap-0.5 px-1.5 aria-pressed:border-brand-300/60 aria-pressed:bg-brand-300/20 ${confirmed.includes(note) ? "border-emerald-300/45 text-emerald-200" : targetIndex === null && autoMatch === note ? "border-brand-300/45" : ""}`}
                       onClick={() => setTargetIndex(index)}
                     >
-                      <span className="text-base leading-none">{noteName(note)}</span>
+                      <span className="flex items-center gap-1 text-base leading-none">{noteName(note)}{confirmed.includes(note) && <Check className="size-3.5 text-emerald-300" aria-hidden="true" />}</span>
                       <span className="text-[11px] font-normal text-zinc-300">String {notes.length - index}</span>
                     </button>
                   ))}
@@ -245,7 +251,7 @@ export function RehearsalTuner({ compact = false, cameraActive = false, onOpen }
           {renderReadout(true)}
           {preset && <div className="flex flex-wrap gap-1.5" aria-label="Target String">
             <button type="button" className="workspace-secondary px-2 aria-pressed:border-brand-300/70" aria-pressed={targetIndex === null} onClick={() => setTargetIndex(null)}>Auto</button>
-            {notes.map((note, index) => <button type="button" key={index} className="workspace-secondary px-2 aria-pressed:border-brand-300/70" aria-pressed={targetIndex === index} onClick={() => setTargetIndex(index)}>{noteName(note)}</button>)}
+            {notes.map((note, index) => <button type="button" key={index} className="workspace-secondary px-2 aria-pressed:border-brand-300/70" aria-pressed={targetIndex === index} onClick={() => setTargetIndex(index)}>{noteName(note)}{confirmed.includes(note) && <Check className="size-3.5 text-emerald-300" aria-label="Tuned" />}</button>)}
           </div>}
           {renderMicrophone(true)}
         </div>}

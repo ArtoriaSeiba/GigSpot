@@ -11,7 +11,7 @@ import { taskAssigneeIds } from "@/lib/utils";
 
 const statuses = [
   { id: "PENDING", label: "Pending", color: "text-zinc-300" },
-  { id: "IN_PROGRESS", label: "In Progress", color: "text-cyan-300" },
+  { id: "IN_PROGRESS", label: "In progress", color: "text-cyan-300" },
   { id: "COMPLETED", label: "Completed", color: "text-emerald-300" },
 ] as const;
 
@@ -179,7 +179,7 @@ export default function TasksPage() {
     <div className="space-y-6">
       <header className="workspace-header workspace-header-inline-mobile">
         <div><span className="showprint-label">Production notes</span><h1>Tasks</h1><p>Track what needs doing for rehearsals and gigs.</p></div>
-        {isAdmin && <button type="button" className="workspace-primary shrink-0" onClick={() => openEditor(null)}><Plus aria-hidden="true" className="size-5" /> New Task</button>}
+        {isAdmin && <button type="button" className="workspace-primary shrink-0" onClick={() => openEditor(null)}><Plus aria-hidden="true" className="size-5" /> New task</button>}
       </header>
 
       {board.status !== "ready" ? (
@@ -191,13 +191,13 @@ export default function TasksPage() {
               <button type="button" className="workspace-secondary" onClick={() => {
                 setBoard({ status: "loading" });
                 setAttempt((value) => value + 1);
-              }}>Try Again</button>
+              }}>Try again</button>
             </>
           )}
           {board.status === "no-band" && (
             <>
               <p>Join or create a band to use the task board.</p>
-              <Link href="/dashboard" className="workspace-secondary">Go To Dashboard</Link>
+              <Link href="/dashboard" className="workspace-secondary">Go to dashboard</Link>
             </>
           )}
         </section>
@@ -282,7 +282,7 @@ export default function TasksPage() {
                   </label>
                 ))}
               </fieldset>
-              <div className="setroom-task-board grid gap-4 lg:grid-cols-3">
+              <div className="setroom-task-board grid items-start gap-4 lg:grid-cols-3">
                 {statuses.map(({ id, label, color }) => {
                   const column = filtered.filter((task) => task.status === id)
                     .sort((a, b) => (id === "COMPLETED"
@@ -292,13 +292,13 @@ export default function TasksPage() {
                   const visible = collapsed && !showCompleted ? column.slice(0, recentCompletedLimit) : column;
                   const nextAction = nextActions[id];
                   return (
-                    <section key={id} aria-labelledby={`tasks-${id}`} data-lane={id} className={`setroom-task-lane workspace-panel ${mobileStatus === id ? "block" : "hidden lg:block"}`}>
-                      <div className="setroom-lane-head mb-3 flex items-center justify-between gap-2">
+                    <section key={id} aria-labelledby={`tasks-${id}`} data-lane={id} className={`setroom-task-lane workspace-panel min-w-0 ${mobileStatus === id ? "flex" : "hidden lg:flex"} flex-col`}>
+                      <div className="setroom-lane-head mb-3 flex shrink-0 items-center justify-between gap-2">
                         <h2 id={`tasks-${id}`} className={`font-semibold ${color}`}>{label}</h2>
                         <span className="rounded-lg bg-zinc-800 px-2 py-1 text-xs tabular-nums text-zinc-300">{column.length}</span>
                       </div>
                       {column.length === 0 && <p className="py-3 text-sm text-zinc-400">No tasks in this status.</p>}
-                      <ul id={`task-list-${id}`} className="setroom-task-list space-y-3">
+                      <ul id={`task-list-${id}`} className="setroom-task-list min-h-0 space-y-3 overflow-y-auto overscroll-y-contain px-0.5 pb-1 max-h-[clamp(17rem,62dvh,36rem)] lg:max-h-[clamp(18rem,calc(100dvh-23rem),38rem)] [scrollbar-width:thin] [scrollbar-color:#806448_transparent] focus-visible:outline-2 focus-visible:outline-brand-300" tabIndex={visible.length > 3 ? 0 : undefined} aria-label={`${label} tasks`}>
                         {visible.map((task) => {
                           const ids = taskAssigneeIds(task.assignedTo);
                           const canUpdate = isAdmin || ids.includes(userId ?? "");
@@ -327,7 +327,7 @@ export default function TasksPage() {
                         })}
                       </ul>
                       {collapsed && (
-                        <button type="button" className="workspace-secondary mt-3 text-xs" aria-expanded={showCompleted} aria-controls={`task-list-${id}`} onClick={() => setShowCompleted(!showCompleted)}>
+                        <button type="button" className="workspace-secondary mt-3 shrink-0 self-start text-xs" aria-expanded={showCompleted} aria-controls={`task-list-${id}`} onClick={() => setShowCompleted(!showCompleted)}>
                           {showCompleted ? "Show Fewer Completed" : `Show Older Completed (${column.length - recentCompletedLimit})`}
                         </button>
                       )}
@@ -346,24 +346,24 @@ export default function TasksPage() {
             {actions.status === "IN_PROGRESS" && <button type="button" className="workspace-secondary" onClick={() => {
               setActions(undefined);
               void updateStatus(actions, "PENDING");
-            }}><ArrowLeft aria-hidden="true" className="size-4" /> Move To Pending</button>}
+            }}><ArrowLeft aria-hidden="true" className="size-4" /> Move back to pending</button>}
             {isAdmin && <>
               <button type="button" className="workspace-secondary" onClick={() => {
                 setActions(undefined);
                 openEditor(actions);
-              }}><Pencil aria-hidden="true" className="size-4" /> Edit Task</button>
+              }}><Pencil aria-hidden="true" className="size-4" /> Edit task</button>
               <button type="button" className="workspace-secondary text-red-300" onClick={() => {
                 setActions(undefined);
                 setFormError("");
                 setDeleting(actions);
-              }}><Trash2 aria-hidden="true" className="size-4" /> Delete Task</button>
+              }}><Trash2 aria-hidden="true" className="size-4" /> Delete task</button>
             </>}
           </div>
         </WorkspaceDialog>
       )}
 
       {editing !== undefined && (
-        <WorkspaceDialog title={editing ? "Edit Task" : "New Task"} busy={isSaving} onDismiss={() => setEditing(undefined)}>
+        <WorkspaceDialog title={editing ? "Edit task" : "New task"} busy={isSaving} onDismiss={() => setEditing(undefined)}>
           <form onSubmit={saveTask} className="space-y-4">
             <fieldset disabled={isSaving} className="space-y-3">
               <label className="block space-y-1 text-sm font-medium"><span>Task Title</span><input name="title" required defaultValue={editing?.title} className="workspace-input" /></label>
@@ -384,19 +384,19 @@ export default function TasksPage() {
             {formError && <p role="alert" className="text-sm text-red-300">{formError}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className="workspace-secondary" disabled={isSaving} onClick={() => setEditing(undefined)}>Cancel</button>
-              <button type="submit" className="workspace-primary" disabled={isSaving}>{isSaving ? "Saving…" : "Save Task"}</button>
+              <button type="submit" className="workspace-primary" disabled={isSaving}>{isSaving ? "Saving…" : "Save task"}</button>
             </div>
           </form>
         </WorkspaceDialog>
       )}
 
       {deleting && (
-        <WorkspaceDialog title="Delete Task?" busy={isSaving} onDismiss={() => setDeleting(undefined)}>
+        <WorkspaceDialog title="Delete task?" busy={isSaving} onDismiss={() => setDeleting(undefined)}>
           <p className="text-sm text-zinc-300">Remove <strong>{deleting.title}</strong> from the task board?</p>
           {formError && <p role="alert" className="mt-3 text-sm text-red-300">{formError}</p>}
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             <button type="button" className="workspace-secondary" disabled={isSaving} onClick={() => setDeleting(undefined)}>Cancel</button>
-            <button type="button" className="workspace-danger" disabled={isSaving} onClick={() => void deleteTask(deleting)}>{isSaving ? "Deleting…" : "Delete Task"}</button>
+            <button type="button" className="workspace-danger" disabled={isSaving} onClick={() => void deleteTask(deleting)}>{isSaving ? "Deleting…" : "Delete task"}</button>
           </div>
         </WorkspaceDialog>
       )}

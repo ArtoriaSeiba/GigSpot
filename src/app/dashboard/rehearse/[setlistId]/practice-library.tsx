@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ListMusic, Search, X } from "lucide-react";
 import styles from "./ar-practice.module.css";
-import { CHORDS, chordVariations, type ChordInfo } from "@/lib/practice-chords";
+import { CHORDS, chordVariations, normalizePracticeChord, type ChordInfo } from "@/lib/practice-chords";
 import { matchesSongSearch } from "@/lib/workspace-requests";
 import type { RehearsalSong } from "./rehearsal-camera";
 
@@ -39,17 +39,21 @@ export function PracticeLibraryOverview({ current, queueLength, disabled, onPrac
   );
 }
 
-export function ShapeDiagram({ shape }: { shape: ChordInfo }) {
-  const firstFret = Math.max(1, Math.min(...shape.frets.filter((fret): fret is number => typeof fret === "number" && fret > 0)));
-  const start = firstFret <= 2 ? 1 : firstFret;
+export function ShapeDiagram({ shape, large = false }: { shape: ChordInfo; large?: boolean }) {
+  const pressed = shape.frets.filter((fret): fret is number => typeof fret === "number" && fret > 0);
+  const firstFret = pressed.length ? Math.min(...pressed) : 1;
+  const lastFret = Math.max(4, ...pressed);
+  const start = firstFret <= 2 && lastFret <= 4 ? 1 : firstFret;
+  const rows = Math.max(4, lastFret - start + 1);
+  const rowHeight = 80 / rows;
   return (
     <svg viewBox="0 0 180 124" role="img"
       aria-label={`Guitar fingering, low E to high E. Frets ${shape.frets.join(", ")}. ${shape.description}`}
-      className="mx-auto w-full max-w-52 rounded-xl border border-white/10 bg-black/20">
-      {[0, 1, 2, 3, 4].map((row) => <line key={row} x1={32} x2={152} y1={23 + row * 20} y2={23 + row * 20} stroke="#786958" strokeWidth={row === 0 && start === 1 ? 3 : 1} />)}
+      className={large ? styles.libraryDiagram : "mx-auto w-full max-w-52 rounded-xl border border-white/10 bg-black/20"}>
+      {Array.from({ length: rows + 1 }, (_, row) => <line key={row} x1={32} x2={152} y1={23 + row * rowHeight} y2={23 + row * rowHeight} stroke="#786958" strokeWidth={row === 0 && start === 1 ? 3 : 1} />)}
       {shape.frets.map((fret, string) => {
         const x = 32 + string * 24;
-        const y = 33 + (Number(fret) - start) * 20;
+        const y = 23 + (Number(fret) - start + 0.5) * rowHeight;
         return <g key={string}>
           <line x1={x} x2={x} y1={23} y2={103} stroke="#786958" />
           <text x={x} y={118} textAnchor="middle" fill="#c7af95" fontSize={10}>{["E", "A", "D", "G", "B", "e"][string]}</text>
@@ -75,38 +79,73 @@ export function PracticeLibrary({ initialShape, queue, onQueueChange, onPractice
   const [variation, setVariation] = useState(initialShape.variation);
   const shapes = chordVariations(symbol);
   const selected = shapes.find(({ id }) => id === variation) ?? shapes[0];
-  const filtered = Object.entries(CHORDS).filter(([symbol, shape]) => `${symbol} ${shape.name}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const text = query.trim().toLowerCase();
+  const normalized = normalizePracticeChord(query);
+  const exact = normalized && chordVariations(normalized).length ? normalized : "";
+  const filtered = [...new Set([...(exact ? [exact] : []), ...Object.keys(CHORDS).filter((name) =>
+    name.toLowerCase().includes(text) || CHORDS[name].name.toLowerCase().includes(text)
+  )])];
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="space-y-3">
-        <input type="search" aria-label="Search Chords" className="workspace-input" placeholder="Search chords" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div className={styles.libraryButtons}>
-          {filtered.map(([name]) => <button type="button" key={name} className="workspace-secondary px-3 aria-pressed:border-brand-300/70" aria-pressed={name === symbol} onClick={() => { setSymbol(name); setVariation("default"); }}>{name}</button>)}
-          {!filtered.length && <p className="text-sm text-zinc-400">No matching shapes.</p>}
+    <div className={styles.libraryLayout}>
+      <section className={styles.libraryPanel} aria-label="Browse chords">
+        <div className={styles.libraryHeading}>
+          <h3>Browse chords</h3>
+          <span role="status">{filtered.length} {filtered.length === 1 ? "chord" : "chords"}{text ? " found" : " available"}</span>
         </div>
-        {shapes.length > 1 && <label className="grid gap-1 text-sm">Variation
-          <select className="workspace-input" value={variation} onChange={(event) => setVariation(event.target.value)}>
+        <div className="relative">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
+          <input type="search" aria-label="Search chords" className="workspace-input pl-9!" placeholder="Search chords" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>
+        {filtered.length ? <div className={styles.libraryButtons} role="group" aria-label="Chord results">
+          {filtered.map((name) => (
+            <button type="button" key={name} className="workspace-secondary px-2 aria-pressed:border-brand-300/70 aria-pressed:bg-brand-400/15"
+              aria-pressed={name === symbol} onClick={() => { setSymbol(name); setVariation("default"); }}>{name}</button>
+          ))}
+        </div> : <p className="rounded-lg border border-dashed border-white/10 p-3 text-sm text-zinc-400">No matching chords. Try a different spelling or chord name.</p>}
+      </section>
+
+      <section className={`${styles.libraryPanel} ${styles.libraryPreview}`} aria-label="Chord preview">
+        <div className="min-w-0">
+          <p className={styles.kicker}>Selected shape</p>
+          <h3 className="mt-1 break-words text-xl font-bold">{symbol}</h3>
+        </div>
+        {selected && <ShapeDiagram shape={selected.shape} large />}
+        {shapes.length > 1 && <label className="grid min-w-0 gap-1 text-sm">Variation
+          <select className="workspace-input min-w-0" value={selected?.id} onChange={(event) => setVariation(event.target.value)}>
             {shapes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>}
-        <ShapeDiagram shape={selected.shape} />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="workspace-primary" onClick={() => onPractice({ symbol, variation })}>Practice {symbol}</button>
-          <button type="button" className="workspace-secondary" disabled={queue.length >= 32} onClick={() => onQueueChange([...queue, { symbol, variation }])}>Add To Queue</button>
+        {!selected && <p className="text-sm text-zinc-400">Choose a chord to see its fingering.</p>}
+        <div className={styles.libraryActions}>
+          <button type="button" className="workspace-primary w-full! min-w-0" disabled={!selected} onClick={() => selected && onPractice({ symbol, variation: selected.id })}>Practice {symbol}</button>
+          <button type="button" className="workspace-secondary min-w-0" disabled={!selected || queue.length >= 32} onClick={() => selected && onQueueChange([...queue, { symbol, variation: selected.id }])}>Add to queue</button>
         </div>
-      </div>
-      <div className={styles.queuePanel}>
-        <h3 className="font-semibold">Practice Queue</h3>
-        {queue.length ? <ol className="max-h-64 space-y-1 overflow-auto">
+      </section>
+
+      <section className={styles.queuePanel} aria-label="Practice queue">
+        <div className={styles.queueHeader}>
+          <div className="min-w-0">
+            <div className={styles.libraryHeading}>
+              <h3 className="flex items-center gap-2"><ListMusic aria-hidden="true" className="size-4 shrink-0 text-brand-300" /> Practice queue</h3>
+              <span role="status">{queue.length} {queue.length === 1 ? "chord" : "chords"}</span>
+            </div>
+            {!queue.length && <p className="mt-1 text-sm text-zinc-400">Add chords to practice them in order.</p>}
+          </div>
+          {queue.length > 0 && <button type="button" className="workspace-primary" onClick={onRunQueue}>Practice queue</button>}
+        </div>
+        {queue.length > 0 && <ol className={styles.queueItems}>
           {queue.map((entry, index) => (
-            <li key={index} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-2 py-1">
-              <span>{index + 1}. {entry.symbol} <small className="text-zinc-400">{chordVariations(entry.symbol).find(({ id }) => id === entry.variation)?.label}</small></span>
-              <button type="button" className="workspace-icon-button" aria-label={`Remove Queue Chord ${index + 1}`} onClick={() => onQueueChange(queue.filter((_, position) => position !== index))}>×</button>
+            <li key={index} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-black/10 pl-3 pr-1">
+              <span className="font-mono text-xs tabular-nums text-brand-300">{String(index + 1).padStart(2, "0")}</span>
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold">{entry.symbol}
+                <small className="block font-normal text-zinc-400">{chordVariations(entry.symbol).find(({ id }) => id === entry.variation)?.label}</small>
+              </span>
+              <button type="button" className="workspace-icon-button shrink-0" aria-label={`Remove ${entry.symbol} from queue, position ${index + 1}`}
+                onClick={() => onQueueChange(queue.filter((_, position) => position !== index))}><X aria-hidden="true" className="size-4" /></button>
             </li>
           ))}
-        </ol> : <p className="text-sm text-zinc-400">Add chords in the order you want to practice them.</p>}
-        <button type="button" className="workspace-primary" disabled={!queue.length} onClick={onRunQueue}>Practice Queue</button>
-      </div>
+        </ol>}
+      </section>
     </div>
   );
 }
@@ -120,9 +159,9 @@ export function PracticeSongPicker({ songs, error, onRetry, onSelect }: {
   const [query, setQuery] = useState("");
   const results = songs?.filter((song) => matchesSongSearch(song, query));
   return <div className="space-y-3">
-    <input type="search" aria-label="Find A Song" className="workspace-input" placeholder="Title or artist" value={query} onChange={(event) => setQuery(event.target.value)} />
+    <input type="search" aria-label="Search songs" className="workspace-input" placeholder="Title or artist" value={query} onChange={(event) => setQuery(event.target.value)} />
     {!songs && <p role="status" className="text-sm text-zinc-300">{error ? "Could not load the repertoire." : "Loading Repertoire…"}</p>}
-    {error && <button type="button" className="workspace-secondary" onClick={onRetry}>Try Again</button>}
+    {error && <button type="button" className="workspace-secondary" onClick={onRetry}>Try again</button>}
     {results?.length === 0 && <p className="text-sm text-zinc-400">No matching songs.</p>}
     <ul className="max-h-[50dvh] divide-y divide-white/10 overflow-auto">
       {results?.map((song) => <li key={song.id}>

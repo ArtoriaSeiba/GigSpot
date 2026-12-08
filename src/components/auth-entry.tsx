@@ -85,7 +85,7 @@ function EntryForm({ register, initialCallback, googleEnabled, signInError }: { 
       {googleEnabled && <GoogleContinue destination={destination} disabled={busy} />}
       {params.get("created") === "1" && !register && <p role="status" className="text-sm text-emerald-200">Account created. Sign in with your email to continue.</p>}
       {googleEnabled && <div className="auth-email-divider flex items-center gap-3 text-xs font-medium text-zinc-400">
-        <span className="h-px flex-1 bg-white/10" /> Or Continue With Email <span className="h-px flex-1 bg-white/10" />
+        <span className="h-px flex-1 bg-white/10" /> Or continue with email <span className="h-px flex-1 bg-white/10" />
       </div>}
       <form onSubmit={submit} className={`auth-entry-fields max-md:space-y-3 ${register ? "space-y-2.5" : "space-y-3"}`}>
         {error && <AuthMessage>{error}</AuthMessage>}
@@ -95,10 +95,10 @@ function EntryForm({ register, initialCallback, googleEnabled, signInError }: { 
         </div>
         <PasswordField id="password" isNew={register} />
         {register ? <PasswordField id="confirmation" label="Confirm Password" isNew /> :
-          <Link href={authHref("/forgot-password", callback)} className="block w-fit text-xs font-semibold text-brand-200 hover:underline">Forgot Password?</Link>}
+          <Link href={authHref("/forgot-password", callback)} className="block w-fit text-xs font-semibold text-brand-200 hover:underline">Forgot password?</Link>}
         <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">
           {busy && <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />}
-          {busy ? (register ? "Creating Account…" : "Signing In…") : register ? "Create Account" : "Sign In"}
+          {busy ? (register ? "Creating account…" : "Signing in…") : register ? "Create Account" : "Sign In"}
         </button>
       </form>
       <p className="auth-switch text-center text-sm text-zinc-400">

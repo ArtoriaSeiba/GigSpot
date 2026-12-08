@@ -1,6 +1,8 @@
 @import "tailwindcss" source("..");
 
 @theme inline {
+  --font-sans: var(--gig-font-sans, Inter), system-ui, sans-serif;
+  --font-mono: var(--show-mono);
   --color-background: #101014;
   --color-foreground: #f4f0e8;
   --color-brand-50: #fff6e8;
@@ -20,6 +22,14 @@
   --gig-muted: #b6aeb1;
   --gig-card: linear-gradient(145deg, #211e23, #16151a 72%);
   --gig-shadow: 0 16px 44px -30px #08070a, inset 0 1px rgba(255, 255, 255, .035);
+}
+
+@layer base {
+  /* Inter carries the reading hierarchy; mono is reserved for labels and technical detail. */
+  h1 { text-wrap: balance; letter-spacing: -.035em; }
+  :is(h2, h3, h4) { letter-spacing: -.018em; }
+  label { letter-spacing: .008em; }
+  :is(time, output) { font-variant-numeric: tabular-nums; }
 }
 
 .workspace-shell:has([data-stage-reader]) > :not(main),
@@ -362,7 +372,9 @@
 }
 
 html {
+  /* Let the browser know the page is already dark; keep its native controls dark too. */
   color-scheme: dark;
+  color-scheme: only dark;
 }
 
 @utility glass {
@@ -498,7 +510,7 @@ body {
     letter-spacing: -.045em;
     overflow-wrap: anywhere;
   }
-  .workspace-header p { overflow-wrap: anywhere; }
+  .workspace-header p { overflow-wrap: anywhere; line-height: 1.6; }
   .workspace-panel, .workspace-row { min-width: 0; }
   .workspace-row :is(h2,h3,h4,p) { overflow-wrap: anywhere; }
   @media (width >= 40rem) { .workspace-header { flex-wrap: wrap; } }
@@ -710,13 +722,12 @@ body {
 .setroom-task-lane[data-lane="COMPLETED"] { border-top: 3px double #79552f; }
 
 .setroom-roadcase {
-  border-color: #654a32;
-  border-radius: .55rem;
-  background: linear-gradient(140deg,#2a2221,#1b1920);
-  box-shadow: inset 0 4px #3b2b23, inset 0 -4px #3b2b23;
+  border-color: var(--gig-stroke);
+  border-radius: .65rem;
+  background: #1b191e;
 }
-.setroom-roadcase:hover { border-color: #b18146; }
-.setroom-roadcase-tag { display: flex; align-items: center; gap: .55rem; margin: .15rem 0 .85rem; color: #f3b65b; font: 700 .7rem var(--show-mono); letter-spacing: .12em; }
+.setroom-roadcase:hover { border-color: #6a5340; }
+.setroom-roadcase-tag { display: flex; align-items: center; gap: .55rem; margin: .1rem 0 .5rem; color: #d4ad7b; font: 700 .7rem var(--show-mono); letter-spacing: .12em; }
 
 .setroom-settlement { grid-template-columns: 1fr 1fr 1.2fr; border: 1px solid #79552f; border-radius: .85rem; overflow: hidden; background: #1c1b22; }
 .setroom-total { border-right: 1px dashed #654a32; }
@@ -928,10 +939,15 @@ body {
 .setroom-profile-media-row { display:flex;align-items:center;gap:.75rem;padding:.8rem 1rem;border-top:1px solid #403736; }
 .setroom-profile-thumb { position:relative;display:grid;flex:none;width:3rem;height:3rem;overflow:hidden;place-items:center;border:1px solid #654a32;border-radius:.65rem;background:#141318; }
 .setroom-profile-media-actions { display:flex;align-items:center;justify-content:flex-end;flex:1;flex-wrap:wrap;gap:.45rem;min-width:0; }
-.setroom-media-control-group { display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem;min-width:0; }
-.setroom-media-control-group > button { min-height:2.75rem;padding:.55rem .68rem;border-radius:.58rem;border:1px solid #54402e;background:#29242a;color:#f4f0e8;font-size:.77rem;line-height:1.2; }
-.setroom-media-control-group > button:hover { background:#382e2b; }
-.setroom-media-control-group > button[aria-label^="Remove"] { min-width:2.75rem;color:#fca5a5; }
+.setroom-media-control-group { min-width: 0; }
+.profile-media-edit.workspace-secondary { min-height: 2.75rem; gap: .4rem; padding-inline: .7rem; white-space: nowrap; font-size: .77rem; }
+.profile-media-dialog-actions .profile-media-remove {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem;
+  margin-inline-end: auto; padding-inline: .45rem; border-radius: .55rem; color: #fca5a5;
+  font-size: .82rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em;
+}
+.profile-media-dialog-actions .profile-media-remove:hover:not(:disabled) { color: #fecaca; background: rgb(248 113 113 / 8%); }
+.profile-media-dialog-actions .profile-media-remove:disabled { opacity: .5; }
 @media(width < 48rem) {
  .setroom-profile-media-row { align-items:flex-start;padding:.65rem;gap:.55rem; }
  .setroom-profile-thumb { width:2.75rem;height:2.75rem; }
@@ -986,8 +1002,8 @@ body {
 .stage-setlist-track { display: grid; grid-template-columns: 2rem minmax(0,1fr) auto; align-items: center; gap: .6rem; width: 100%; min-height: 3.15rem; padding: .5rem .75rem; border-radius: .625rem; border: 1px solid transparent; text-align: left; color: var(--color-foreground); font-size: .875rem; font-weight: 650; }
 .stage-setlist-track:hover { background: #2a2220; }
 .stage-setlist-track[aria-current="true"] { background: #2a2220; border-color: #79552f; }
-.stage-setlist-number { color: var(--gig-muted); font-family: monospace; font-variant-numeric: tabular-nums; }
-.stage-setlist-playing { color: #f3b65b; font-family: monospace; font-size: .625rem; text-transform: uppercase; }
+.stage-setlist-number { color: var(--gig-muted); font-family: var(--show-mono); font-variant-numeric: tabular-nums; }
+.stage-setlist-playing { color: #f3b65b; font-family: var(--show-mono); font-size: .625rem; text-transform: uppercase; }
 /* Match the frame to the uploaded photo instead of forcing a wide crop. */
 .setroom-profile-form { display: grid; gap: 1.25rem; grid-template-columns: minmax(0,1fr); align-items: start; }
 .setroom-profile-fields { display: grid; min-width: 0; gap: 1.25rem; }
@@ -1035,10 +1051,6 @@ body {
 @media (width < 48rem) {
   .setroom-rig-art { justify-self: center; }
 }
-.profile-media-label { color: var(--gig-muted); font-size: .75rem; font-weight: 600; margin-inline: .2rem .15rem; }
-.setroom-media-control-group { flex-wrap: nowrap; }
-.setroom-media-control-group > button { display: inline-grid; place-items: center; width: 2.75rem; padding: 0; }
-.setroom-media-control-group > button:disabled { opacity: .5; }
 
 .workspace-shell :is(label, legend).text-zinc-500 { color: var(--gig-muted); }
 .workspace-shell :is(input, textarea)::placeholder { color: #96919a; opacity: 1; }
@@ -1066,7 +1078,186 @@ body {
 }
 .setroom-profile-cover { display: block; }
 .setroom-profile-cover-photo { width: 100%; height: 100%; max-height: none; }
-.setroom-media-control-group { display: grid; grid-template-columns: 2.1rem 2.75rem 2.75rem; }
 @media (width >= 61rem) {
   .setroom-id-cover { --profile-cover-frame: 22.5rem; }
 }
+/* Profile identity uses the same fixed frame with a quieter, centered photo mat. */
+.setroom-profile-form > .setroom-id-cover {
+  border-color: #765639;
+  background: linear-gradient(155deg, #2d221f, #19171c 62%);
+}
+.setroom-profile-cover {
+  background: radial-gradient(ellipse at center, #302521, #151419 75%);
+}
+.setroom-profile-cover-photo { object-position: center; }
+.setroom-profile-form .profile-cover-placeholder {
+  flex-direction: column;
+  gap: .7rem;
+  border-bottom: 0;
+  background: repeating-radial-gradient(circle at center, transparent 0 20px, #e5a34f20 21px 22px, transparent 23px 25px),
+    radial-gradient(ellipse at center, #3b2b22, #18161b 76%);
+}
+.setroom-profile-form .profile-cover-placeholder svg {
+  box-sizing: content-box;
+  padding: .8rem;
+  border: 1px solid #795735;
+  border-radius: .85rem;
+  background: #2b211c;
+}
+.setroom-profile-form .setroom-profile-media-row {
+  border-top: 1px solid #60462f;
+  background: linear-gradient(110deg, #30231e, #1a181d 76%);
+}
+.setroom-profile-identity .showprint-label { margin-bottom: .18rem; }
+.setroom-profile-identity strong { display: block; line-height: 1.2; }
+.setroom-profile-form .setroom-field-section {
+  align-self: start;
+  background-image: linear-gradient(150deg, #38291f40, transparent 48%), var(--gig-card);
+}
+.setroom-profile-form .setroom-field-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  border-bottom: 1px solid #eabb7740;
+  padding-bottom: .65rem;
+}
+.setroom-profile-form .setroom-field-section > h3 svg { flex: none; color: var(--show-accent); }
+.setroom-profile-form .setroom-field-section label { color: #cec4c4; }
+.setroom-profile-form .setroom-profile-bands { grid-column: 1 / -1; }
+.setroom-profile-bands .profile-band-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  border: 1px solid var(--gig-stroke);
+  border-radius: .65rem;
+  background: #18171c;
+  padding: .65rem .8rem;
+}
+.profile-band-row > svg { flex: none; color: var(--show-accent); }
+.setroom-profile-form .setroom-save-actions {
+  padding-block: .75rem 0;
+  border-top: 1px solid #eabb772b;
+}
+
+/* Finance totals stay together with their date range. */
+.finance-summary {
+  border-color: #674b31;
+  background-image: linear-gradient(125deg, #35281f60, transparent 60%), var(--gig-card);
+}
+.finance-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-bottom: .6rem;
+  border-bottom: 1px solid #eabb7740;
+}
+.finance-summary .setroom-settlement { border-color: var(--gig-stroke); }
+.finance-summary .setroom-total { border-color: var(--gig-stroke); }
+.finance-summary .setroom-total:last-child {
+  border-color: #a57750;
+  background: linear-gradient(110deg, #413026, #272025);
+}
+.finance-summary .setroom-total:last-child > p { font-size: clamp(1.4rem, 3vw, 2.25rem); }
+.finance-ledger-head { border-bottom: 1px solid #eabb7740; }
+
+/* Align the personal profile cards without resizing the fixed artwork frame. */
+@media (width >= 90rem) {
+  .setroom-profile-form.personal-profile-form {
+    grid-template-columns: clamp(16rem, 23vw, 21rem) repeat(2, minmax(0, 1fr));
+  }
+  .personal-profile-form > .setroom-profile-fields { display: contents; }
+  .personal-profile-form > .setroom-id-cover {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  .personal-profile-form .setroom-profile-media-row {
+    flex: 1;
+    justify-content: center;
+  }
+  .personal-profile-form .setroom-profile-fields > .setroom-field-section { align-self: stretch; }
+  .personal-profile-form .setroom-profile-fields > :is(.setroom-profile-bands, :not(.setroom-field-section)) {
+    grid-column: 2 / -1;
+  }
+}
+
+/* Band profile settings share a baseline; save and disband are separate actions. */
+@media (width >= 90rem) {
+  .setroom-profile-form.band-profile-form {
+    grid-template-columns: clamp(16rem, 23vw, 21rem) repeat(2, minmax(0, 1fr));
+  }
+  .band-profile-form > .setroom-profile-fields { display: contents; }
+  .band-profile-form .setroom-profile-fields > .setroom-field-section { align-self: stretch; }
+  .band-profile-form .setroom-profile-fields > .setroom-save-actions {
+    grid-column: 3;
+    grid-row: 2;
+    justify-content: flex-end;
+  }
+  .band-profile-form .setroom-profile-fields > .band-profile-disband {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    padding-top: .75rem;
+    justify-content: flex-end;
+    flex-direction: row-reverse;
+    column-gap: .85rem;
+  }
+}
+
+.band-social-art { display: none; }
+@media (width >= 90rem) {
+  .band-social-panel { display: flex; flex-direction: column; }
+  .band-social-art {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: auto;
+    padding: .9rem 1rem;
+    border: 1px solid #6c4f35;
+    border-radius: .65rem;
+    background: repeating-linear-gradient(125deg, transparent 0 12px, #eabb770b 13px 14px),
+      linear-gradient(115deg, #2c221e, #1b191d);
+  }
+      .band-social-wave { width: min(65%, 14rem); flex-shrink: 0; color: #ce975c; opacity: .72; }
+}
+
+.band-profile-disband .band-disband-button {
+  flex-shrink: 0;
+  border-color: #835054;
+  background: #352226;
+  color: #ffc5c8;
+}
+.band-profile-disband .band-disband-button:hover {
+  border-color: #b67176;
+  background: #492b30;
+  color: #ffe1e3;
+}
+
+@media (width < 48rem) {
+  .band-social-art {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    margin-top: .85rem;
+    padding: .65rem .75rem;
+    border: 1px solid #6c4f35;
+    border-radius: .65rem;
+    background: linear-gradient(115deg, #2c221e, #1b191d);
+  }
+    .band-social-wave { width: min(66%, 10rem); flex: none; color: #ce975c; opacity: .72; }
+  .band-profile-disband {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .65rem;
+    padding-block-start: .65rem;
+  }
+  .band-profile-disband .band-disband-button { grid-column: 1; grid-row: 1; }
+}
+
+.band-social-panel .band-social-art { justify-content: center; }

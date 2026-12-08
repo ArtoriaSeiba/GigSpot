@@ -46,7 +46,7 @@ export function BandSwitcher({ activeBandId }: { activeBandId: string | null }) 
 
   if (isLoading) {
     return (
-      <div className="relative" aria-hidden="true">
+      <div className="relative max-md:w-36 max-md:max-w-full" aria-hidden="true">
         <div className="w-full flex items-center justify-between px-3 py-2 bg-white/5 border border-zinc-800/50 rounded-xl">
           <div className="flex items-center gap-3 w-full">
             <div className="w-8 h-8 rounded-lg bg-zinc-800/50 animate-pulse shrink-0" />
@@ -83,9 +83,9 @@ export function BandSwitcher({ activeBandId }: { activeBandId: string | null }) 
         aria-label={`Switch band. Current band: ${activeMembership.band.name}`}
         aria-expanded={isOpen}
         aria-controls={isOpen ? optionsId : undefined}
-        className="flex min-h-11 w-full items-center justify-between gap-1 rounded-lg border border-zinc-800 bg-white/5 px-2 py-1.5 transition-colors hover:bg-white/10 xl:px-3"
+        className="flex min-h-11 w-full items-center justify-between gap-1 rounded-lg border border-zinc-800 bg-white/5 px-2 py-1.5 transition-colors hover:bg-white/10 max-md:gap-2 xl:px-3"
       >
-        <div className="flex items-center gap-3 overflow-hidden">
+        <div className="flex min-w-0 items-center gap-3 overflow-hidden max-md:gap-2">
           {activeMembership.band.logoUrl ? (
              <div className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0">
                <Image src={activeMembership.band.logoUrl} alt="" fill unoptimized className="object-cover" />
@@ -95,7 +95,7 @@ export function BandSwitcher({ activeBandId }: { activeBandId: string | null }) 
               <Music2 className="w-4 h-4" />
             </div>
           )}
-          <div className="flex flex-col items-start truncate text-left">
+          <div className="flex min-w-0 flex-col items-start truncate text-left">
             <span className="max-w-full truncate text-sm font-semibold text-white">{activeMembership.band.name}</span>
             <span className="text-[10px] text-zinc-400">{bandRoleLabel(activeMembership.bandRole)}</span>
           </div>

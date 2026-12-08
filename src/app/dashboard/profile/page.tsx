@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import identityStyles from "../profile-identity.module.css";
 import { ProfileCoverPlaceholder, ProfileMediaControl, ProfileMediaControls, profileInitials } from "@/components/profile-media-controls";
 import { bandRoleLabel } from "@/lib/utils";
-import { CalendarDays, Loader2, Save, Phone, FileText, Music2 } from "lucide-react";
+import { CalendarDays, Loader2, Save, Phone, FileText, Music2, IdCard, Contact } from "lucide-react";
 import toast from "react-hot-toast";
 import { resizeUpload } from "@/lib/resize-upload";
 import { workspaceRequest } from "@/lib/workspace-requests";
@@ -216,11 +217,12 @@ export default function ProfilePage() {
             setLoadError(false);
             setIsLoading(true);
             setLoadAttempt((attempt) => attempt + 1);
-          }}>Try Again</button>
+          }}>Try again</button>
         </div>
-      ) : <form onSubmit={handleSave} className="setroom-profile-form mt-8 max-md:mt-3">
+      ) : <form onSubmit={handleSave} className="setroom-profile-form personal-profile-form mt-8 max-md:mt-3">
 
-        <div className="setroom-id-cover glass-card rounded-2xl" data-has-cover={coverImage ? "true" : undefined}>
+        <div className={`setroom-id-cover glass-card rounded-2xl ${identityStyles.pass}`} data-has-cover={coverImage ? "true" : undefined}>
+          <div className={identityStyles.passHeader} aria-hidden="true" />
           {coverImage ? (
             <div className="setroom-profile-cover">
               <Image src={coverImage} alt="Profile cover" width={640} height={640} unoptimized className="setroom-profile-cover-photo" />
@@ -231,7 +233,10 @@ export default function ProfilePage() {
             <div className="setroom-profile-thumb">
               {image ? <Image src={image} alt="Profile photo" fill unoptimized className="object-cover" /> : <span className="profile-default-initials" aria-hidden="true">{profileInitials(name)}</span>}
             </div>
-              <strong className="min-w-0 wrap-anywhere">{name || "Your profile"}</strong>
+              <div className="min-w-0">
+                <span className="showprint-label">Member pass</span>
+                <strong className="wrap-anywhere">{name || "Your profile"}</strong>
+              </div>
             </div>
 
               <ProfileMediaControls>
@@ -251,7 +256,7 @@ export default function ProfilePage() {
         <div className="setroom-profile-fields">
         {/* Basic Info */}
         <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
-          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Basic Information</h3>
+          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base"><IdCard aria-hidden="true" className="size-4" /> Basic Information</h3>
           <div className="space-y-6 max-md:space-y-3">
             <div className="space-y-2">
               <label htmlFor="profile-full-name" className="text-xs font-bold text-zinc-500 ml-1">Full Name</label>
@@ -279,7 +284,7 @@ export default function ProfilePage() {
 
         {/* Contact & Availability */}
         <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
-          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Contact & Details</h3>
+          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base"><Contact aria-hidden="true" className="size-4" /> Contact & Details</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <label className="text-xs font-bold text-zinc-500 ml-1 flex items-center gap-2">
@@ -309,7 +314,7 @@ export default function ProfilePage() {
 
             <div className="space-y-2 md:col-span-2">
               <label className="text-xs font-bold text-zinc-500 ml-1 flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-emerald-400" /> My Availability Notes
+                <CalendarDays className="w-4 h-4 text-emerald-400" /> Availability notes
               </label>
               <textarea
                 rows={3}
@@ -323,25 +328,25 @@ export default function ProfilePage() {
         </div>
 
         {/* My bands */}
-        <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
-          <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2 max-md:mb-2 max-md:text-base">
-            <Music2 className="w-5 h-5 text-cyan-400" /> My Bands
+        <section className={`setroom-field-section setroom-profile-bands glass-card border p-5 md:p-7 max-md:p-3 ${identityStyles.roster}`} aria-labelledby="profile-bands-title">
+          <h3 id="profile-bands-title" className="text-xl font-bold mb-4 max-md:mb-3 max-md:text-base">
+            <Music2 aria-hidden="true" className="size-4" /> My Bands
+            <span className={identityStyles.rosterCount}>{bands.length} {bands.length === 1 ? "band" : "bands"}</span>
           </h3>
           {bands.length === 0 ? (
-            <div className="p-6 text-center border border-dashed border-zinc-700/50 rounded-2xl">
-              <p className="text-sm text-zinc-500 italic">You are not in any bands yet.</p>
-            </div>
+            <p className="p-4 text-sm text-zinc-400">You are not in any bands yet.</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {bands.map((b) => (
-                <div key={b.bandId} className="bg-zinc-900/50 hover:bg-zinc-900 rounded-2xl p-5 flex flex-col border border-zinc-800/50 transition-colors">
-                  <span className="font-bold text-white text-lg">{b.band.name}</span>
-                  <span className="text-xs font-bold text-brand-400 mt-2">{bandRoleLabel(b.bandRole)}</span>
-                </div>
+            <ul className={identityStyles.rosterList} role="list">
+              {bands.map((b, index) => (
+                <li key={b.bandId} className={identityStyles.rosterRow}>
+                  <span className={identityStyles.rosterNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="min-w-0 wrap-anywhere text-sm font-semibold text-white">{b.band.name}</span>
+                  <span className={identityStyles.rosterRole}>{bandRoleLabel(b.bandRole)}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
 
         {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}
         <div className="flex justify-end pt-4 setroom-save-actions max-md:pt-2">
@@ -350,7 +355,7 @@ export default function ProfilePage() {
             className="workspace-primary"
           >
             {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-            Save Profile Changes
+            Save changes
           </button>
         </div>
 

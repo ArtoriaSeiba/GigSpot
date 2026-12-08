@@ -71,7 +71,7 @@ export function SongRehearsalDetails({ song }: { song: SongRehearsal }) {
       )}
       {song.rehearsalNotes && (
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold">Band Notes</h3>
+          <h3 className="text-sm font-semibold">Rehearsal notes</h3>
           <p className="max-h-52 overflow-auto text-sm whitespace-pre-wrap wrap-break-word text-zinc-300">{song.rehearsalNotes}</p>
         </section>
       )}

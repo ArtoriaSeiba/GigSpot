@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Loader2, Save, Trash2 } from "lucide-react";
+import type { Band } from "@prisma/client";
+import { Loader2, Save, Trash2, IdCard, Link2 } from "lucide-react";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
 import toast from "react-hot-toast";
 import Image from "next/image";
+import identityStyles from "../profile-identity.module.css";
 import { ProfileCoverPlaceholder, ProfileMediaControl, ProfileMediaControls, profileInitials } from "@/components/profile-media-controls";
 import { useRouter } from "next/navigation";
 import { resizeUpload } from "@/lib/resize-upload";
@@ -13,6 +15,8 @@ import { workspaceRequest } from "@/lib/workspace-requests";
 export default function BandProfilePage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isDisbanding, setIsDisbanding] = useState(false);
   const [isDisbandModalOpen, setIsDisbandModalOpen] = useState(false);
@@ -44,10 +48,10 @@ export default function BandProfilePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/band/profile", { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const { band, role, requiresPassword } = await response.json();
+    workspaceRequest<{ band: Band; role: string; requiresPassword: boolean }>(
+      "/api/band/profile", "Could not load the band profile.", { signal: controller.signal },
+    )
+      .then(({ band, role, requiresPassword }) => {
         if (controller.signal.aborted) return;
         setRole(role);
         setSavedBand({ id: band.id, name: band.name, requiresPassword });
@@ -64,10 +68,10 @@ export default function BandProfilePage() {
         setLogoPreview(band.logoUrl);
         setCoverPreview(band.coverUrl);
       })
-      .catch((error) => { if (!controller.signal.aborted) console.error(error); })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
       .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
     return () => controller.abort();
-  }, []);
+  }, [loadAttempt]);
 
   useEffect(() => () => {
     if (logoPreview?.startsWith("blob:")) URL.revokeObjectURL(logoPreview);
@@ -238,9 +242,19 @@ export default function BandProfilePage() {
         </div>
       </header>
 
-      <form onSubmit={handleSubmit} className="setroom-profile-form mt-8 max-md:mt-3">
+      {loadError ? (
+        <section className="workspace-panel space-y-3" aria-label="Band profile status">
+          <p role="alert">Couldn’t load the band profile.</p>
+          <button type="button" className="workspace-secondary" onClick={() => {
+            setLoadError(false);
+            setIsLoading(true);
+            setLoadAttempt((attempt) => attempt + 1);
+          }}>Try again</button>
+        </section>
+      ) : <form onSubmit={handleSubmit} className="setroom-profile-form band-profile-form mt-8 max-md:mt-3">
 
-        <div className="setroom-id-cover glass-card rounded-2xl" data-has-cover={coverPreview ? "true" : undefined}>
+        <div className={`setroom-id-cover glass-card rounded-2xl ${identityStyles.record}`} data-has-cover={coverPreview ? "true" : undefined}>
+          <div className={identityStyles.sleeveHeader} aria-hidden="true"><span>Record sleeve</span><span>Side A</span></div>
           {coverPreview ? (
             <div className="setroom-profile-cover">
               <Image src={coverPreview} alt="Band cover" width={640} height={640} unoptimized className="setroom-profile-cover-photo" />
@@ -251,7 +265,11 @@ export default function BandProfilePage() {
             <div className="setroom-profile-thumb">
               {logoPreview ? <Image src={logoPreview} alt="Band logo" fill unoptimized className="object-cover" /> : <span className="profile-default-initials" aria-hidden="true">{profileInitials(formData.name)}</span>}
             </div>
-              <strong className="min-w-0 wrap-anywhere">{formData.name || "Your band"}</strong>
+              <div className="min-w-0">
+                <span className="showprint-label">Band identity</span>
+                <strong className="wrap-anywhere">{formData.name || "Your band"}</strong>
+              </div>
+              <span className={identityStyles.sleeveCatalog} aria-hidden="true" />
             </div>
             {role === "ADMIN" && (
               <ProfileMediaControls>
@@ -271,7 +289,7 @@ export default function BandProfilePage() {
         <div className="setroom-profile-fields">
         {/* Basic Info */}
         <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
-          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Basic Information</h3>
+          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base"><IdCard aria-hidden="true" className="size-4" /> Basic Information</h3>
           <div className="space-y-6 max-md:space-y-3">
             <div className="space-y-2">
               <label htmlFor="band-profile-band-name" className="text-xs font-bold text-zinc-500 ml-1">Band Name</label>
@@ -282,7 +300,7 @@ export default function BandProfilePage() {
               />
             </div>
             <div className="space-y-2">
-              <label htmlFor="band-profile-bio-description" className="text-xs font-bold text-zinc-500 ml-1">Bio / Description</label>
+              <label htmlFor="band-profile-bio-description" className="text-xs font-bold text-zinc-500 ml-1">Band bio</label>
               <textarea id="band-profile-bio-description"
                 rows={4} disabled={role !== "ADMIN"}
                 value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})}
@@ -311,8 +329,8 @@ export default function BandProfilePage() {
         </div>
 
         {/* Social links */}
-        <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
-          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Social Links</h3>
+        <div className="setroom-field-section band-social-panel glass-card border p-5 md:p-7 max-md:p-3">
+          <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base"><Link2 aria-hidden="true" className="size-4" /> Social Links</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <label htmlFor="band-profile-instagram-url" className="text-xs font-bold text-zinc-500 ml-1">Instagram URL</label>
@@ -347,6 +365,12 @@ export default function BandProfilePage() {
               />
             </div>
           </div>
+          <div className={`band-social-art ${identityStyles.bandWave}`} aria-hidden="true">
+            <svg viewBox="0 0 184 56" className="band-social-wave" fill="none">
+              <path d="M2 28h180" stroke="currentColor" opacity=".22" />
+              <path d="M12 25v6m10-9v12m10-15v18m10-17v16m10-26v36m10-29v22m10-35v48m10-39v30m10-27v24m10-38v52m10-41v30m10-25v20m10-28v36m10-31v26m10-21v16m10-14v12m10-9v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </div>
         </div>
 
         {role === "ADMIN" && (
@@ -356,22 +380,22 @@ export default function BandProfilePage() {
               className="workspace-primary"
             >
               {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-              Save Profile Changes
+              Save changes
             </button>
           </div>
         )}
 
         {role === "ADMIN" && (
-          <div className="col-span-full flex flex-wrap items-center justify-between gap-x-3 border-t border-white/8 pt-1 text-xs text-zinc-400">
-            <span>Disbanding permanently deletes the band and its data.</span>
-            <button type="button" onClick={() => setIsDisbandModalOpen(true)}
-              className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-red-300/85 underline-offset-4 hover:text-red-200 hover:underline">
+          <div className="band-profile-disband col-span-full flex flex-wrap items-center justify-between gap-x-3 border-t border-white/8 pt-1 text-xs text-zinc-400">
+            <span id="band-disband-warning">Disbanding permanently deletes the band and its data.</span>
+            <button type="button" aria-haspopup="dialog" aria-describedby="band-disband-warning" onClick={() => setIsDisbandModalOpen(true)}
+              className="workspace-secondary band-disband-button">
               Disband band
             </button>
           </div>
         )}
         </div>
-      </form>
+      </form>}
 
       {/* Disband Confirmation Modal */}
       {isDisbandModalOpen && (
@@ -386,7 +410,7 @@ export default function BandProfilePage() {
 
                 <div className="space-y-4 mb-8">
                   <div className="space-y-1.5">
-                    <label htmlFor="band-profile-type-the-band-name-to-confirm" className="text-xs font-bold text-zinc-500 ml-1">Type The Band Name To Confirm</label>
+                    <label htmlFor="band-profile-type-the-band-name-to-confirm" className="text-xs font-bold text-zinc-500 ml-1">Type the band name to confirm</label>
                     <input id="band-profile-type-the-band-name-to-confirm"
                       type="text" required placeholder={savedBand.name}
                       value={confirmBandName} onChange={e => setConfirmBandName(e.target.value)}
@@ -421,7 +445,7 @@ export default function BandProfilePage() {
                     className="flex-1 py-3 px-4 bg-red-600 hover:bg-red-500 text-white rounded-xl font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isDisbanding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                    Yes, Disband
+                    Disband band
                   </button>
                 </div>
         </WorkspaceDialog>

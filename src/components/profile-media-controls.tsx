@@ -23,20 +23,17 @@ export function ProfileMediaControl({ label, editLabel, removeLabel, disabled, o
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
   const isCover = label === "Cover";
+  const actionLabel = (onRemove ? "Edit " : "Add ") + label.toLowerCase();
   return (
-    <div className="setroom-media-control-group" role="group" aria-label={label}>
-      <span className="profile-media-label" aria-hidden="true">{label}</span>
-      <button type="button" disabled={disabled} onClick={() => { setError(""); setShowChoices(true); }} aria-label={editLabel} aria-haspopup="dialog" title={editLabel}>
-        <Pencil aria-hidden="true" className="size-4" />
+    <div className="setroom-media-control-group">
+      <button type="button" className="workspace-secondary profile-media-edit" disabled={disabled}
+        onClick={() => { setError(""); setShowChoices(true); }} aria-haspopup="dialog">
+        <Pencil aria-hidden="true" className="size-3.5 shrink-0" />
+        {actionLabel}
       </button>
-      {onRemove && (
-        <button type="button" disabled={disabled} onClick={onRemove} aria-label={removeLabel} title={removeLabel}>
-          <Trash2 aria-hidden="true" className="size-4" />
-        </button>
-      )}
       {children}
       {showChoices && (
-        <WorkspaceDialog title={editLabel} busy={preparing} onDismiss={() => setShowChoices(false)} description="Choose a built-in style or upload your own image.">
+        <WorkspaceDialog title={editLabel} busy={preparing} onDismiss={() => setShowChoices(false)} description="Choose a built-in style or upload your own image. Changes take effect when you save the profile.">
           {error && <p role="alert" className="mb-2 text-sm text-red-300">{error}</p>}
           <div className="profile-preset-grid" aria-label="Built-in styles">
             {presets.map((preset) => (
@@ -61,7 +58,14 @@ export function ProfileMediaControl({ label, editLabel, removeLabel, disabled, o
               </button>
             ))}
           </div>
-          <div className="dialog-actions mt-4">
+          <div className="dialog-actions profile-media-dialog-actions mt-4">
+            {onRemove && (
+              <button type="button" className="profile-media-remove" disabled={disabled || preparing}
+                onClick={() => { onRemove(); setShowChoices(false); }}>
+                <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+                {removeLabel}
+              </button>
+            )}
             <button type="button" className="workspace-secondary" disabled={preparing} onClick={() => setShowChoices(false)}>Cancel</button>
             <button type="button" className="workspace-primary" disabled={disabled || preparing} onClick={() => { setShowChoices(false); onEdit(); }}>Upload image</button>
           </div>
@@ -84,7 +88,7 @@ export function ProfileCoverPlaceholder() {
   return (
     <div className="profile-cover-placeholder" aria-hidden="true">
       <AudioLines className="size-6" />
-      <span>Cover</span>
+      <span className="showprint-label">No cover selected</span>
     </div>
   );
 }
@@ -101,16 +105,16 @@ async function createPreset(preset: (typeof presets)[number], cover: boolean, in
   ctx.strokeStyle = preset.accent;
   ctx.globalAlpha = .2;
   ctx.lineWidth = 2;
-  for (let radius = 50; radius <= width * .62; radius += 32) {
+  for (let radius = 50; radius <= width * (cover ? .44 : .62); radius += 32) {
     ctx.beginPath();
-    ctx.arc(width * (cover ? .60 : .5), height * .5, radius, 0, Math.PI * 2);
+    ctx.arc(width / 2, height * .5, radius, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = preset.accent;
   if (cover) {
     [32, 76, 112, 66, 39].forEach((size, index) => {
-      ctx.fillRect(width * .60 - 68 + index * 30, (height - size) / 2, 13, size);
+      ctx.fillRect((width - 133) / 2 + index * 30, (height - size) / 2, 13, size);
     });
   } else {
     ctx.fillStyle = preset.background;

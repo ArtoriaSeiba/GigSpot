@@ -1,0 +1,204 @@
+/* The media frames and their edit controls keep the profile layout's dimensions. */
+.record,
+.pass {
+  min-width: 0;
+}
+
+.sleeveHeader,
+.passHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-block-size: 1.875rem;
+  padding-inline: .75rem;
+  pointer-events: none;
+  flex: none;
+}
+
+.sleeveHeader {
+  justify-content: space-between;
+  gap: .5rem;
+  border-bottom: 1px solid #785738;
+  color: #f3cc91;
+  background: linear-gradient(105deg, #4b3527, #241c1c);
+  font: 700 .625rem/1.3 var(--show-mono);
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+
+.sleeveHeader span:last-child {
+  opacity: .83;
+}
+
+.record :global(.setroom-profile-cover) {
+  background:
+    repeating-radial-gradient(circle at 97% 50%, transparent 0 5px, #cf9b5227 6px, transparent 7px 10px),
+    radial-gradient(ellipse at 90% 50%, #402d25, #141318 73%);
+  box-shadow: inset 0 0 0 .28rem #14131865, inset 0 0 0 .34rem #a879422e;
+}
+
+.record :global(.profile-cover-placeholder) {
+  box-shadow: inset 0 0 0 .28rem #14131865, inset 0 0 0 .34rem #a879422e;
+}
+
+.record :global(.setroom-profile-media-row) {
+  background: linear-gradient(110deg, #382921, #1a181d 76%);
+}
+
+.record :global(.setroom-profile-identity) {
+  width: 100%;
+}
+
+.record :global(.setroom-profile-identity) > div:nth-child(2) {
+  flex: 1;
+}
+
+.sleeveCatalog {
+  flex: none;
+  width: clamp(1.4rem, 6vw, 2.2rem);
+  height: 2rem;
+  border-inline-start: 1px solid #eabb7740;
+  opacity: .75;
+  background:
+    repeating-linear-gradient(90deg, #eabb77 0 1px, transparent 1px 3px, #eabb77 3px 5px, transparent 5px 8px)
+    right center / calc(100% - .4rem) .75rem no-repeat;
+}
+
+.passHeader {
+  isolation: isolate;
+  justify-content: center;
+  background:
+    linear-gradient(110deg, #7b552c, #b88445 49%, #684725);
+  border-bottom: 1px solid #edb65e55;
+  clip-path: polygon(.5rem 0, calc(100% - .5rem) 0, 100% .5rem, 100% 100%, 0 100%, 0 .5rem);
+}
+
+.passHeader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: .25;
+  background: repeating-linear-gradient(132deg, transparent 0 6px, #fff2d1 7px, transparent 8px 12px);
+}
+
+.passHeader::after {
+  content: "";
+  width: 2.375rem;
+  height: .375rem;
+  border-radius: 999px;
+  background: #161318;
+  box-shadow: inset 0 1px 2px #000b, 0 1px 0 #ffdb9955;
+}
+
+.pass :global(.setroom-profile-media-row) {
+  border-top-style: dashed;
+  background:
+    linear-gradient(90deg, #dba15b9e, #dba15b55) left / .2rem 100% no-repeat,
+    linear-gradient(110deg, #352821, #1a181d 76%);
+}
+
+.bandWave:global(.band-social-art) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  margin-top: .85rem;
+  padding: .55rem .75rem;
+  overflow: hidden;
+  border: 1px solid #6c4f35;
+  border-radius: .65rem;
+  background:
+    repeating-radial-gradient(circle at 50% 155%, transparent 0 8px, #eabb771e 9px, transparent 10px 13px),
+    linear-gradient(115deg, #2c221e, #19171c);
+}
+
+.bandWave :global(.band-social-wave) {
+  display: block;
+  width: min(78%, 13rem);
+  height: auto;
+  color: #e0a867;
+  opacity: .86;
+}
+
+@media (width >= 90rem) {
+  .bandWave:global(.band-social-art) {
+    margin-top: auto;
+    min-height: 4rem;
+  }
+}
+
+@media (width < 36rem) {
+  .sleeveHeader,
+  .passHeader {
+    min-block-size: 1.5rem;
+  }
+
+  .bandWave:global(.band-social-art) {
+    min-height: 2.75rem;
+  }
+}
+
+/* A quiet crew list sits beside the louder member pass. */
+.roster > h3 {
+  color: #f3cc91;
+}
+
+.rosterCount,
+.rosterNumber,
+.rosterRole {
+  font: 700 .625rem/1.4 var(--show-mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.rosterCount {
+  margin-inline-start: auto;
+  color: #bcb0ad;
+}
+
+.rosterList {
+  border: 1px solid #3a3134;
+  border-radius: .6rem;
+  background: #17161b;
+}
+
+.rosterRow {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+  padding: .5rem .8rem;
+}
+
+.rosterRow + .rosterRow {
+  border-top: 1px solid #3a3134;
+}
+
+.rosterNumber {
+  border-inline-end: 1px solid #554030;
+  color: #dfab70;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding-inline-end: .35rem;
+}
+
+.rosterRole {
+  justify-self: end;
+  color: #e6c394;
+  border: 1px solid #594331;
+  background: #2a211e;
+  border-radius: .3rem;
+  padding: .2rem .4rem;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 36rem) {
+  .rosterRow {
+    grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, auto);
+    gap: .45rem;
+    padding-inline: .5rem;
+  }
+}

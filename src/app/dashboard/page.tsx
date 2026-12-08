@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { bandRoleLabel } from "@/lib/utils";
-import { ArrowRight, Briefcase, Calendar, MapPin, Music2, Plus, Users } from "lucide-react";
+import { ArrowRight, Briefcase, Calendar, ClipboardList, MapPin, Music2, Plus, Ticket, Users } from "lucide-react";
 import Link from "next/link";
+import amp from "./dashboard-amp.module.css";
+import runSheet from "./dashboard-run-sheet.module.css";
 import { CreateBandForm } from "@/components/create-band-form";
 import { switchActiveBand } from "@/lib/switch-active-band";
 import { dashboardPreviewPage } from "@/lib/dashboard-preview";
@@ -56,6 +58,7 @@ export default function OverviewDashboard() {
   const nextGig = data?.nextGigs[0];
   const openTasks = data?.recentTasks ?? [];
   const tasksPreview = dashboardPreviewPage(openTasks, openTasksPage);
+  const firstVisibleTask = openTasks.indexOf(tasksPreview.items[0]) + 1;
   const otherBands = (data?.bands ?? []).filter((band) => band.id !== activeBandId);
   const bandsPreview = dashboardPreviewPage(activeBand ? [activeBand, ...otherBands] : otherBands, bandsPage);
 
@@ -63,13 +66,20 @@ export default function OverviewDashboard() {
     <div className="setroom-overview space-y-5 sm:space-y-6 max-md:space-y-3">
       <header className="workspace-header workspace-header-inline-mobile">
         <div>
-          <span className="showprint-label">GigSpot / Band workspace</span>
+          <span className="showprint-label">Band Workspace</span>
           <h1>Dashboard</h1>
-          {activeBand && <p className="flex items-center gap-2"><span aria-hidden="true" className="size-1.5 rounded-full bg-brand-300" />{activeBand.name}</p>}
+          {activeBand && (
+            <div className="mt-1 inline-flex max-w-full items-stretch rounded-md border border-brand-300/25 bg-brand-300/8 text-brand-100">
+              <span aria-hidden="true" className="grid shrink-0 place-items-center border-r border-dashed border-brand-300/30 px-2 py-1.5 text-brand-300">
+                <Ticket className="size-3.5" />
+              </span>
+              <span className="min-w-0 wrap-anywhere px-2 py-1.5 text-xs font-semibold leading-4">{activeBand.name}</span>
+            </div>
+          )}
         </div>
         {data?.hasBand && (
           <Link href="/dashboard/gigs" className="workspace-secondary">
-            <Calendar aria-hidden="true" className="size-4 text-brand-300" /> View Schedule
+            <Calendar aria-hidden="true" className="size-4 text-brand-300" /> View gigs
           </Link>
         )}
       </header>
@@ -89,12 +99,12 @@ export default function OverviewDashboard() {
 
       {overview.status === "error" && (
         <section className="workspace-panel space-y-3" aria-labelledby="dashboard-error">
-          <h2 id="dashboard-error" role="alert" className="text-lg font-semibold">Couldn’t Load The Dashboard</h2>
+          <h2 id="dashboard-error" role="alert" className="text-lg font-semibold">Couldn’t load the dashboard</h2>
           <p className="text-sm text-zinc-400">Try loading your gigs and tasks again.</p>
           <button type="button" className="workspace-primary" onClick={() => {
             setOverview({ status: "loading" });
             setAttempt((previous) => previous + 1);
-          }}>Try Again</button>
+          }}>Try again</button>
         </section>
       )}
 
@@ -124,18 +134,18 @@ export default function OverviewDashboard() {
                   </div>
                   {nextGig.bandId === activeBandId ? (
                     <Link href={`/dashboard/gigs/${nextGig.id}`} className="workspace-primary">
-                      Open Gig <ArrowRight aria-hidden="true" className="size-4" />
+                      Open gig <ArrowRight aria-hidden="true" className="size-4" />
                     </Link>
                   ) : (
                     <button type="button" onClick={() => switchActiveBand(nextGig.bandId, `/dashboard/gigs/${nextGig.id}`)} className="workspace-primary">
-                      Switch Band And Open Gig <ArrowRight aria-hidden="true" className="size-4" />
+                      Switch band and open gig <ArrowRight aria-hidden="true" className="size-4" />
                     </button>
                   )}
                 </>
               ) : (
                 <>
                   <h3 className="text-3xl font-bold tracking-tight sm:text-4xl max-md:text-xl!">No Upcoming Gigs</h3>
-                  <Link href="/dashboard/gigs" className="workspace-primary">View Gigs <ArrowRight aria-hidden="true" className="size-4" /></Link>
+                  <Link href="/dashboard/gigs" className="workspace-primary">View gigs <ArrowRight aria-hidden="true" className="size-4" /></Link>
                 </>
               )}
             </div>
@@ -147,9 +157,9 @@ export default function OverviewDashboard() {
               { label: "Songs", value: data.totalStats.songs, icon: Music2, tone: "bg-cyan-400/10 text-cyan-200" },
               { label: "Gear Items", value: data.totalStats.gear, icon: Briefcase, tone: "bg-amber-400/10 text-amber-200" },
             ].map(({ label, value, icon: Icon, tone }) => (
-              <div key={label} className="workspace-panel relative grid gap-2 p-3 sm:gap-1 sm:py-4 sm:pr-4 sm:pl-18 max-md:gap-1 max-md:p-2!">
+              <div key={label} className="workspace-panel relative grid gap-2 p-3 sm:gap-1 sm:py-4 sm:pr-4 sm:pl-18 max-md:gap-1 max-md:p-2! max-md:text-center">
                 <dt className="text-xs font-medium text-zinc-300 sm:text-sm max-md:text-xs!">
-                  <span className={`mb-2 grid size-8 place-items-center rounded-lg sm:absolute sm:top-4 sm:left-4 sm:mb-0 sm:size-11 sm:rounded-xl max-md:static! max-md:mb-1! max-md:size-7! ${tone}`}>
+                  <span className={`mb-2 grid size-8 place-items-center rounded-lg sm:absolute sm:top-4 sm:left-4 sm:mb-0 sm:size-11 sm:rounded-xl max-md:static! max-md:mx-auto max-md:mb-1! max-md:size-7! ${tone}`}>
                     <Icon aria-hidden="true" className="size-4 sm:size-5" />
                   </span>
                   {label}
@@ -160,54 +170,62 @@ export default function OverviewDashboard() {
           </dl>
 
           <div className="setroom-overview-details grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-5">
-            <section className="workspace-panel flex flex-col" aria-labelledby="dashboard-tasks">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
-                <h2 id="dashboard-tasks" className="text-lg font-semibold tracking-tight">Open Tasks</h2>
+            <section className={runSheet.sheet} aria-labelledby="dashboard-tasks">
+              <header className={runSheet.header}>
+                <div className={runSheet.heading}>
+                  <span className={runSheet.icon}><ClipboardList aria-hidden="true" className="size-4" /></span>
+                  <h2 id="dashboard-tasks" className="text-lg font-semibold tracking-tight">Open Tasks</h2>
+                </div>
                 <Link href="/dashboard/tasks" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-brand-200 hover:text-white">
-                  View Tasks <ArrowRight aria-hidden="true" className="size-4" />
+                  View tasks <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
-              </div>
+              </header>
               {openTasks.length === 0 ? (
                 <p className="py-3 text-sm text-zinc-400">{activeBand?.role === "ADMIN" ? "No open tasks for this band." : "No open tasks assigned to you in this band."}</p>
               ) : (
-                <ul className="space-y-2">
-                  {tasksPreview.items.map((task) => (
-                    <li key={task.id} className="workspace-row flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5">
-                      <div className="min-w-0 flex-1 basis-36">
+                <ol className={runSheet.rows} start={firstVisibleTask} role="list">
+                  {tasksPreview.items.map((task, index) => (
+                    <li key={task.id} className={runSheet.row}>
+                      <span className={runSheet.number} aria-hidden="true">{String(firstVisibleTask + index).padStart(2, "0")}</span>
+                      <div className="min-w-0">
                         <p className="break-words text-sm font-semibold">{task.title}</p>
                         {task.assignedName && <p className="mt-0.5 break-words text-xs text-zinc-400">{task.assignedName}</p>}
                       </div>
-                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ${task.status === "IN_PROGRESS" ? "bg-cyan-400/10 text-cyan-200" : "bg-white/7 text-zinc-300"}`}>
+                      <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs whitespace-nowrap ${task.status === "IN_PROGRESS" ? "bg-cyan-400/10 text-cyan-200" : "bg-white/7 text-zinc-300"}`}>
                         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-                        {task.status === "IN_PROGRESS" ? "In Progress" : "Pending"}
+                        {task.status === "IN_PROGRESS" ? "In progress" : "Pending"}
                       </span>
                     </li>
                   ))}
-                </ul>
+                </ol>
               )}
               <DashboardPager label="Open Tasks" page={tasksPreview.page} pageCount={tasksPreview.pageCount} onChange={setOpenTasksPage} />
             </section>
 
-            <section className="workspace-panel flex flex-col" aria-labelledby="my-bands">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 id="my-bands" className="text-lg font-semibold tracking-tight">My Bands</h2>
-                <button type="button" onClick={() => setIsCreateBandModalOpen(true)} aria-label="Create Band" title="Create Band" className="workspace-icon-button border border-brand-400/25 text-brand-200">
+            <section className={amp.cabinet} aria-labelledby="my-bands">
+              <header className={amp.faceplate}>
+                <h2 id="my-bands">My Bands</h2>
+                <span className={amp.dials} aria-hidden="true"><i /><i /><i /></span>
+                <button type="button" onClick={() => setIsCreateBandModalOpen(true)} aria-label="Create Band" title="Create Band" className={amp.add}>
                   <Plus aria-hidden="true" className="size-5" />
                 </button>
+              </header>
+              <div className={amp.grille}>
+                {bandsPreview.items.length === 0 && <p className={amp.empty}>No bands yet.</p>}
+                <ul className={amp.list}>
+                  {bandsPreview.items.map((band) => (
+                    <li key={band.id} className={amp.channel} data-active={band.id === activeBandId}>
+                      <span aria-hidden="true" className={amp.channelBadge}>{band.name.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-semibold">{band.name}</p>
+                        <p className="text-xs text-zinc-400">{band.memberCount} {band.memberCount === 1 ? "member" : "members"} · {bandRoleLabel(band.role)}</p>
+                      </div>
+                      {band.id === activeBandId && <span className={amp.active}><i aria-hidden="true" /> Active</span>}
+                    </li>
+                  ))}
+                </ul>
+                <DashboardPager label="My Bands" page={bandsPreview.page} pageCount={bandsPreview.pageCount} onChange={setBandsPage} />
               </div>
-              <ul className="space-y-2">
-                {bandsPreview.items.map((band) => (
-                  <li key={band.id} className="workspace-row flex min-w-0 items-center gap-3 rounded-xl border p-3">
-                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-400/12 font-semibold text-brand-200">{band.name.charAt(0).toUpperCase()}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold">{band.name}</p>
-                      <p className="text-xs text-zinc-400">{band.memberCount} {band.memberCount === 1 ? "member" : "members"} · {bandRoleLabel(band.role)}</p>
-                    </div>
-                    {band.id === activeBandId && <span className="rounded-full bg-brand-400/12 px-2 py-1 text-xs text-brand-200">Active</span>}
-                  </li>
-                ))}
-              </ul>
-              <DashboardPager label="My Bands" page={bandsPreview.page} pageCount={bandsPreview.pageCount} onChange={setBandsPage} />
             </section>
           </div>
         </>
