@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { bandRoleLabel } from "@/lib/utils";
@@ -28,25 +28,11 @@ export function MobileSidebar({ user, bandRole, activeBandId }: MobileSidebarPro
   }, []);
 
   return (
-    <div className="workspace-rail relative z-40 flex shrink-0 items-center gap-2 border-b px-3 py-2 xl:hidden">
+    <div className="setroom-handset-rail workspace-rail relative z-40 flex shrink-0 items-center gap-2 border-b px-3 py-2 md:flex-wrap xl:hidden">
       <GigSpotBrand href="/dashboard" className="gap-1.5 text-base" />
       <div className="ml-auto min-w-0 max-w-60 flex-1">
         <BandSwitcher activeBandId={activeBandId} />
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          dialog.current?.showModal();
-          setIsOpen(true);
-        }}
-        aria-label="Open Dashboard Menu"
-        aria-expanded={isOpen}
-        aria-controls="mobile-dashboard-menu"
-        className="grid size-11 shrink-0 place-items-center rounded-lg text-zinc-300 hover:bg-white/5 hover:text-white max-md:hidden"
-      >
-        <Menu aria-hidden="true" className="size-6" />
-      </button>
-
       <DashboardBottomNav more={
         <button
           type="button"

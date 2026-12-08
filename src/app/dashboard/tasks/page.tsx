@@ -177,8 +177,8 @@ export default function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <header className="workspace-header">
-        <div><h1>Tasks</h1><p>Track what needs doing for rehearsals and gigs.</p></div>
+      <header className="workspace-header workspace-header-inline-mobile">
+        <div><span className="showprint-label">Production notes</span><h1>Tasks</h1><p>Track what needs doing for rehearsals and gigs.</p></div>
         {isAdmin && <button type="button" className="workspace-primary shrink-0" onClick={() => openEditor(null)}><Plus aria-hidden="true" className="size-5" /> New Task</button>}
       </header>
 
@@ -214,7 +214,7 @@ export default function TasksPage() {
                   type="button"
                   aria-pressed={myTasksOnly}
                   onClick={() => setScope("mine")}
-                  className="h-full rounded-lg px-3 text-sm font-medium text-zinc-300 hover:bg-white/5 aria-pressed:bg-violet-400/20 aria-pressed:text-violet-100"
+                  className="h-full rounded-lg px-3 text-sm font-medium text-zinc-300 hover:bg-white/5 aria-pressed:bg-brand-400/20 aria-pressed:text-brand-100"
                 >
                   My Tasks
                 </button>
@@ -222,7 +222,7 @@ export default function TasksPage() {
                   type="button"
                   aria-pressed={!myTasksOnly}
                   onClick={() => setScope("all")}
-                  className="h-full rounded-lg px-3 text-sm font-medium text-zinc-300 hover:bg-white/5 aria-pressed:bg-violet-400/20 aria-pressed:text-violet-100"
+                  className="h-full rounded-lg px-3 text-sm font-medium text-zinc-300 hover:bg-white/5 aria-pressed:bg-brand-400/20 aria-pressed:text-brand-100"
                 >
                   All Tasks
                 </button>
@@ -241,7 +241,7 @@ export default function TasksPage() {
                         key={id}
                         type="button"
                         aria-pressed={deadline === id}
-                        className="workspace-secondary justify-between text-left aria-pressed:border-violet-400/45 aria-pressed:bg-violet-400/15"
+                        className="workspace-secondary justify-between text-left aria-pressed:border-brand-400/45 aria-pressed:bg-brand-400/15"
                         onClick={() => {
                           setDeadline(id);
                           dismiss();
@@ -256,7 +256,7 @@ export default function TasksPage() {
                           )}
                         </span>
                         {deadline === id && (
-                          <Check aria-hidden="true" className="size-4 shrink-0 text-violet-200" />
+                          <Check aria-hidden="true" className="size-4 shrink-0 text-brand-200" />
                         )}
                       </button>
                     ))}
@@ -273,16 +273,16 @@ export default function TasksPage() {
             </section>
           ) : (
             <>
-              <fieldset className="grid grid-cols-3 gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1 lg:hidden">
+              <fieldset className="setroom-lane-picker grid grid-cols-3 gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1 lg:hidden">
                 <legend className="sr-only">Task Status</legend>
                 {statuses.map(({ id, label }) => (
-                  <label key={id} className="relative grid min-h-11 cursor-pointer place-items-center rounded-lg px-1 text-center text-xs font-medium text-zinc-300 has-checked:bg-indigo-500/20 has-checked:text-indigo-100 has-focus-visible:outline-2 has-focus-visible:outline-indigo-300 sm:text-sm max-md:text-xs!">
+                  <label key={id} className="relative grid min-h-11 cursor-pointer place-items-center rounded-lg px-1 text-center text-xs font-medium text-zinc-300 has-checked:bg-brand-500/20 has-checked:text-brand-100 has-focus-visible:outline-2 has-focus-visible:outline-brand-300 sm:text-sm max-md:text-xs!">
                     <input type="radio" name="task-status" value={id} checked={mobileStatus === id} onChange={() => setMobileStatus(id)} className="sr-only" />
                     <span>{label} <span className="text-zinc-400 tabular-nums">({filtered.filter((task) => task.status === id).length})</span></span>
                   </label>
                 ))}
               </fieldset>
-              <div className="grid gap-4 lg:grid-cols-3">
+              <div className="setroom-task-board grid gap-4 lg:grid-cols-3">
                 {statuses.map(({ id, label, color }) => {
                   const column = filtered.filter((task) => task.status === id)
                     .sort((a, b) => (id === "COMPLETED"
@@ -292,20 +292,20 @@ export default function TasksPage() {
                   const visible = collapsed && !showCompleted ? column.slice(0, recentCompletedLimit) : column;
                   const nextAction = nextActions[id];
                   return (
-                    <section key={id} aria-labelledby={`tasks-${id}`} className={`workspace-panel ${mobileStatus === id ? "block" : "hidden lg:block"}`}>
-                      <div className="mb-3 flex items-center justify-between gap-2">
+                    <section key={id} aria-labelledby={`tasks-${id}`} data-lane={id} className={`setroom-task-lane workspace-panel ${mobileStatus === id ? "block" : "hidden lg:block"}`}>
+                      <div className="setroom-lane-head mb-3 flex items-center justify-between gap-2">
                         <h2 id={`tasks-${id}`} className={`font-semibold ${color}`}>{label}</h2>
                         <span className="rounded-lg bg-zinc-800 px-2 py-1 text-xs tabular-nums text-zinc-300">{column.length}</span>
                       </div>
                       {column.length === 0 && <p className="py-3 text-sm text-zinc-400">No tasks in this status.</p>}
-                      <ul id={`task-list-${id}`} className="space-y-3 max-md:max-h-80 max-md:overflow-y-auto">
+                      <ul id={`task-list-${id}`} className="setroom-task-list space-y-3">
                         {visible.map((task) => {
                           const ids = taskAssigneeIds(task.assignedTo);
                           const canUpdate = isAdmin || ids.includes(userId ?? "");
                           const dueKey = task.dueDate?.slice(0, 10);
                           const dueLabel = id !== "COMPLETED" && dueKey && dueKey < todayKey ? "Overdue" : id !== "COMPLETED" && dueKey === todayKey ? "Due Today" : "Due";
                           return (
-                            <li key={task.id} className="workspace-row space-y-2 rounded-xl border p-3 max-md:p-3" aria-busy={updating[task.id] || undefined}>
+                            <li key={task.id} className="setroom-task-note workspace-row space-y-2 rounded-lg border p-3" aria-busy={updating[task.id] || undefined}>
                               <h3 className="break-words font-medium">{task.title}</h3>
                               <p className="break-words text-sm text-zinc-400">{ids.length ? ids.map((id) => memberNames.get(id) ?? "Former or unknown member").join(", ") : "Unassigned"}</p>
                               {dueKey && (
@@ -374,7 +374,7 @@ export default function TasksPage() {
                   {members.length === 0 && <p className="p-2 text-sm text-zinc-400">No band members available.</p>}
                   {members.map((member) => (
                     <label key={member.userId} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-white/5">
-                      <input name="assignee" type="checkbox" value={member.userId} defaultChecked={taskAssigneeIds(editing?.assignedTo).includes(member.userId)} className="size-4 shrink-0 accent-indigo-500" />
+                      <input name="assignee" type="checkbox" value={member.userId} defaultChecked={taskAssigneeIds(editing?.assignedTo).includes(member.userId)} className="size-4 shrink-0 accent-brand-500" />
                       <span className="break-all">{memberNames.get(member.userId)}</span>
                     </label>
                   ))}

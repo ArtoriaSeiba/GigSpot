@@ -72,7 +72,7 @@ export function AudioAnalysis({ onApply }: { onApply: (draft: AudioDraft) => voi
         <p className="text-sm text-zinc-400">Use a recording you can share. Clicking Analyze sends the file to Music AI for processing and may incur charges. Keep this editor open to collect the draft.</p>
         <label className="grid gap-1 text-sm font-medium">
           Audio File
-          <input type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac" disabled={busy} onChange={(event) => setAudio(event.target.files?.[0])} className="workspace-input text-sm file:mr-3 file:rounded-md file:border-0 file:bg-violet-200/15 file:px-2 file:py-1 file:text-violet-100" />
+          <input type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac" disabled={busy} onChange={(event) => setAudio(event.target.files?.[0])} className="workspace-input text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-200/15 file:px-2 file:py-1 file:text-brand-100" />
         </label>
         {analysis.status === "paused" ? (
           <button type="button" className="workspace-secondary" onClick={() => setAnalysis({ status: "running", job: analysis.job })}>Check Analysis Again</button>
@@ -85,7 +85,7 @@ export function AudioAnalysis({ onApply }: { onApply: (draft: AudioDraft) => voi
         {analysis.status === "paused" && <p role="status" className="text-sm text-zinc-400">The result is taking longer to reach GigSpot. Check the same job again without re-uploading the file.</p>}
         {analysis.status === "error" && <p role="alert" className="text-sm text-red-300">{analysis.message}</p>}
         {analysis.status === "complete" && (
-          <div className="space-y-2 rounded-lg border border-violet-300/20 bg-violet-400/10 p-3">
+          <div className="space-y-2 rounded-lg border border-brand-300/20 bg-brand-400/10 p-3">
             <p role="status" className="text-sm font-semibold">Analysis Ready</p>
             <p className="text-sm text-zinc-300">
               {[analysis.draft.key && `Key ${analysis.draft.key}`, analysis.draft.bpm && `${analysis.draft.bpm} BPM`, analysis.draft.chart && "Chord Timeline"].filter(Boolean).join(" · ") || "No usable song details were returned."}

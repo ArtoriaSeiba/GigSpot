@@ -6,7 +6,6 @@ import { useState, useEffect, useRef, useId } from "react";
 import { bandRoleLabel } from "@/lib/utils";
 import { ChevronDown, Plus, Music2 } from "lucide-react";
 import { CreateBandForm } from "@/components/create-band-form";
-import { AnimatePresence, motion } from "framer-motion";
 import { switchActiveBand } from "@/lib/switch-active-band";
 
 type Membership = {
@@ -92,7 +91,7 @@ export function BandSwitcher({ activeBandId }: { activeBandId: string | null }) 
                <Image src={activeMembership.band.logoUrl} alt="" fill unoptimized className="object-cover" />
              </div>
           ) : (
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-brand-500/20 text-brand-400 flex items-center justify-center shrink-0">
               <Music2 className="w-4 h-4" />
             </div>
           )}
@@ -112,7 +111,7 @@ export function BandSwitcher({ activeBandId }: { activeBandId: string | null }) 
                 key={m.band.id}
                 onClick={() => switchActiveBand(m.band.id)}
                 className={`w-full flex flex-col items-start px-4 py-3 hover:bg-white/5 transition-colors ${
-                  activeMembership.band.id === m.band.id ? "bg-white/5 border-l-2 border-indigo-500" : "border-l-2 border-transparent"
+                  activeMembership.band.id === m.band.id ? "bg-white/5 border-l-2 border-brand-500" : "border-l-2 border-transparent"
                 }`}
               >
                 <span className="text-sm font-bold text-white">{m.band.name}</span>
@@ -125,30 +124,17 @@ export function BandSwitcher({ activeBandId }: { activeBandId: string | null }) 
               setIsOpen(false);
               setIsCreateBandOpen(true);
             }}
-            className="w-full flex items-center justify-between px-4 py-3 hover:bg-indigo-500/10 transition-colors border-t border-zinc-800/50 text-zinc-400 hover:text-indigo-400 font-medium text-sm group"
+            className="w-full flex items-center justify-between px-4 py-3 hover:bg-brand-500/10 transition-colors border-t border-zinc-800/50 text-zinc-400 hover:text-brand-400 font-medium text-sm group"
           >
             <span>Create New Band</span>
-            <div className="w-6 h-6 rounded-md bg-zinc-800/50 group-hover:bg-indigo-500/20 flex items-center justify-center transition-colors">
+            <div className="w-6 h-6 rounded-md bg-zinc-800/50 group-hover:bg-brand-500/20 flex items-center justify-center transition-colors">
               <Plus className="w-3.5 h-3.5" />
             </div>
           </button>
         </div>
       )}
 
-      <AnimatePresence>
-        {isCreateBandOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-xl"
-            >
-              <CreateBandForm onCancel={() => setIsCreateBandOpen(false)} />
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {isCreateBandOpen && <CreateBandForm onCancel={() => { setIsCreateBandOpen(false); triggerRef.current?.focus(); }} />}
     </div>
   );
 }

@@ -61,8 +61,8 @@ export function RehearsalSession({ id, gigId }: { id: string; gigId?: string }) 
   }, [id, gigId, attempt, isDemo]);
 
   return (
-    <div className="space-y-4">
-      <Link href={backHref} className="rehearsal-back inline-flex min-h-10 items-center gap-2 rounded-lg text-sm text-zinc-300 hover:text-white">
+    <div className="space-y-2">
+      <Link href={backHref} className="rehearsal-back inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-zinc-300 hover:text-white">
         <ArrowLeft aria-hidden="true" className="size-4" /> {backLabel}
       </Link>
       {isDemo ? <RehearsalCamera songs={[]} /> : state.status === "ready" && state.songs.length > 0 ? (

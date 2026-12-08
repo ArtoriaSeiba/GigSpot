@@ -20,6 +20,13 @@ export function gigDateKey(date: Date | string) {
   return gigDay.format(new Date(date));
 }
 
+const readableGigDate = new Intl.DateTimeFormat("en-GB", { timeZone: gigTimeZone, day: "numeric", month: "short", year: "numeric" });
+const readableGigDateWithWeekday = new Intl.DateTimeFormat("en-GB", { timeZone: gigTimeZone, weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+export function formatGigDate(date: Date | string, withWeekday = false) {
+  return (withWeekday ? readableGigDateWithWeekday : readableGigDate).format(new Date(date));
+}
+
 export function formatGigLoadIn(date: Date | string) {
   return loadInClock.format(new Date(date));
 }

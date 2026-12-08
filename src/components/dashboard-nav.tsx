@@ -40,7 +40,7 @@ export function DashboardNav({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Dashboard" className="workspace-nav min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
       {groups.map(({ label, links }) => (
         <div key={label ?? "overview"} className="space-y-1">
-          {label && <p className="px-3 pb-0.5 text-[11px] font-semibold text-zinc-400">{label}</p>}
+          {label && <p className="showprint-label px-3 pb-0.5">{label}</p>}
           {links.map(({ href, label, icon: Icon }) => {
             const isCurrent = pathname === href;
             const isActive = isCurrent || (href !== "/dashboard" && pathname.startsWith(href + "/"));
@@ -52,7 +52,7 @@ export function DashboardNav({ onNavigate }: { onNavigate?: () => void }) {
                 onNavigate={onNavigate}
                 className="workspace-nav-link"
               >
-                <Icon aria-hidden="true" className={`size-[18px] shrink-0 ${isActive ? "text-violet-200" : "text-zinc-400"}`} />
+                <Icon aria-hidden="true" className={`size-[18px] shrink-0 ${isActive ? "text-brand-200" : "text-zinc-400"}`} />
                 {label}
               </Link>
             );

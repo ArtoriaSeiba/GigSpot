@@ -126,11 +126,11 @@ export function GlobalAlerts() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="bg-indigo-600/20 border border-indigo-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full shadow-xl shadow-indigo-500/5 backdrop-blur-md"
+            className="bg-brand-600/20 border border-brand-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full shadow-xl shadow-brand-500/5 backdrop-blur-md"
           >
             <div>
               <h3 className="text-white font-bold text-sm">Band Invitation</h3>
-              <p className="text-indigo-200 text-sm mt-1">
+              <p className="text-brand-200 text-sm mt-1">
                 You have been invited to join <span className="font-bold text-white">{invite.band.name}</span> as a {bandRoleLabel(invite.role).toLowerCase()}.
               </p>
             </div>
@@ -143,7 +143,7 @@ export function GlobalAlerts() {
               </button>
               <button
                 onClick={() => handleInviteResponse(invite.id, "accept")}
-                className="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-500 hover:bg-indigo-400 text-white transition-colors"
+                className="px-4 py-2 rounded-xl text-sm font-medium bg-brand-300 hover:bg-brand-200 text-[#241911] transition-colors"
               >
                 Accept Invite
               </button>

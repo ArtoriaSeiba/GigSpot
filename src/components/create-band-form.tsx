@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
+import { WorkspaceDialog } from "./workspace-dialog";
 
 export function CreateBandForm({ onCancel }: { onCancel?: () => void }) {
   const [name, setName] = useState("");
@@ -39,18 +40,7 @@ export function CreateBandForm({ onCancel }: { onCancel?: () => void }) {
     }
   };
 
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card rounded-3xl p-8 md:p-12 text-center max-w-xl mx-auto border border-zinc-800 bg-zinc-950/90 relative">
-      <div className="flex justify-between items-start mb-2">
-        <h2 className="text-2xl font-bold text-white text-left">{onCancel ? "Create A New Band" : "You aren't in a band yet!"}</h2>
-        {onCancel && (
-          <button type="button" onClick={onCancel} className="text-zinc-500 hover:text-white transition-colors absolute top-6 right-6">
-            <X className="w-5 h-5" />
-          </button>
-        )}
-      </div>
-      <p className="text-zinc-400 mb-8 text-left">{onCancel ? "Start a new project or group." : "Create your own band below, or ask a band admin for an invite link to join an existing band."}</p>
-      
+  const fields = (
       <form onSubmit={handleCreate} className="space-y-4 text-left">
         {error && (
           <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm px-4 py-3 rounded-xl mb-4 text-center">
@@ -70,6 +60,17 @@ export function CreateBandForm({ onCancel }: { onCancel?: () => void }) {
           Create Band
         </button>
       </form>
+  );
+  if (onCancel) return (
+    <WorkspaceDialog title="Create a new band" busy={isSubmitting} onDismiss={onCancel}>
+      {fields}
+    </WorkspaceDialog>
+  );
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="workspace-panel mx-auto max-w-xl">
+      <h2 className="mb-2 text-2xl font-bold">You’re not in a band yet</h2>
+      <p className="mb-5 text-zinc-400">Create a band below, or ask a band admin for an invite link.</p>
+      {fields}
     </motion.div>
   );
 }

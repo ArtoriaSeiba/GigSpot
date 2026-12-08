@@ -119,15 +119,15 @@ export default function RepertoirePage() {
 
   return (
     <div className="space-y-6 max-md:space-y-3">
-      <header className="workspace-header">
+      <header className="workspace-header workspace-header-inline-mobile">
         <div>
-          <h1>Repertoire</h1>
+          <span className="showprint-label">Songbook</span><h1>Repertoire</h1>
           <p>Browse your band’s songs, keys, and tempos.</p>
         </div>
         {isAdmin && <button type="button" className="workspace-primary shrink-0" onClick={() => openEditor(null)}><Plus aria-hidden="true" className="size-5" /> Add Song</button>}
       </header>
 
-      <section className="workspace-panel space-y-4 max-md:space-y-2" aria-label="Band Songs">
+      <section className="setroom-songbook workspace-panel space-y-4 max-md:space-y-2" aria-label="Band Songs">
         {library.status === "loading" && <p role="status" className="text-sm text-zinc-400">Loading Repertoire…</p>}
         {library.status === "error" && (
           <>
@@ -146,7 +146,7 @@ export default function RepertoirePage() {
         )}
         {library.status === "ready" && songs.length === 0 && (
           <div className="space-y-2 py-6 text-center">
-            <Music aria-hidden="true" className="mx-auto size-8 text-indigo-300" />
+            <Music aria-hidden="true" className="mx-auto size-8 text-brand-300" />
             <h2 className="text-lg font-semibold">No Songs Yet</h2>
             <p className="text-sm text-zinc-400">{isAdmin ? "Add a song to start your band’s repertoire." : "Songs will appear here when a band admin adds them."}</p>
           </div>
@@ -164,28 +164,29 @@ export default function RepertoirePage() {
               <p role="status" className="py-1 text-sm tabular-nums text-zinc-400">{results.length} {results.length === 1 ? "song" : "songs"}{query.trim() && ` of ${songs.length}`}</p>
             </div>
             {results.length === 0 && <p className="text-sm text-zinc-300">No matching songs. Try another title or artist.</p>}
-            <ul className="divide-y divide-zinc-800 max-md:max-h-80 max-md:overflow-y-auto">
-              {results.map((song) => (
+            <ol className="setroom-tracks">
+              {results.map((song, index) => (
                 <li key={song.id}>
                   <button type="button" aria-haspopup="dialog" aria-label={`View Song Details for ${song.title}`}
-                    className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2 py-3 text-left transition-colors hover:bg-violet-400/8 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto] max-md:grid-cols-[minmax(0,1fr)_auto]! max-md:gap-x-2 max-md:py-2 max-md:min-h-11"
+                    className="setroom-track group w-full text-left"
                     onClick={() => setViewing(song)}
                   >
-                    <span className="min-w-0">
-                      <span className="block wrap-break-word font-semibold group-hover:text-violet-100">{song.title}</span>
+                    <span className="setroom-track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="setroom-track-name min-w-0">
+                      <span className="block wrap-break-word font-semibold group-hover:text-brand-100">{song.title}</span>
                       {song.artist && <span className="block wrap-break-word text-sm text-zinc-400">{song.artist}</span>}
                     </span>
                     {(song.key || song.tempo !== null) && (
-                      <span className="col-start-1 row-start-2 flex min-w-0 flex-wrap gap-x-3 text-xs tabular-nums text-zinc-400 sm:col-start-2 sm:row-start-1 sm:text-sm max-md:col-start-1! max-md:row-start-2! max-md:text-xs!">
+                      <span className="setroom-track-meta flex min-w-0 flex-wrap gap-2 text-xs tabular-nums text-zinc-300">
                         {song.key && <span className="wrap-break-word">Key {song.key}</span>}
                         {song.tempo !== null && <span>{song.tempo} BPM</span>}
                       </span>
                     )}
-                    <ChevronRight aria-hidden="true" className="col-start-2 row-start-1 size-5 text-zinc-500 group-hover:text-violet-200 sm:col-start-3 max-md:col-start-2!" />
+                    <ChevronRight aria-hidden="true" className="setroom-track-open size-5 text-zinc-500 group-hover:text-brand-200" />
                   </button>
                 </li>
               ))}
-            </ul>
+            </ol>
           </>
         )}
       </section>

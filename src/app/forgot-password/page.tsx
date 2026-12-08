@@ -53,7 +53,7 @@ function ForgotForm() {
           <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Sending…" : "Send Reset Link"}</button>
         </form>
       )}
-      <Link href={authHref("/login", callback)} className="block text-sm font-semibold text-violet-200 hover:underline">Back To Sign In</Link>
+      <Link href={authHref("/login", callback)} className="block text-sm font-semibold text-brand-200 hover:underline">Back To Sign In</Link>
     </AuthLayout>
   );
 }

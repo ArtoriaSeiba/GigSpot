@@ -7,15 +7,23 @@ export const scrollSpeeds = [
   { label: "Very Fast", pixelsPerSecond: 64 },
 ];
 
+export function stageScrollPreset(bpm?: number | null) {
+  if (bpm == null || !Number.isFinite(bpm) || bpm <= 0) return scrollSpeeds[1];
+  if (bpm < 90) return scrollSpeeds[0];
+  if (bpm < 135) return scrollSpeeds[1];
+  if (bpm < 175) return scrollSpeeds[2];
+  return scrollSpeeds[3];
+}
+
 export function useStageAutoscroll(
   region: RefObject<HTMLDivElement | null>,
   content: RefObject<HTMLDivElement | null>,
   songIndex: number,
   ready: boolean,
+  speed: number,
 ) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState<"fits" | "scrollable" | "end">("fits");
-  const [speed, setSpeed] = useState(scrollSpeeds[1].pixelsPerSecond);
 
   useEffect(() => {
     const area = region.current;
@@ -87,5 +95,5 @@ export function useStageAutoscroll(
     setPlaying(true);
   }
 
-  return { playing, position, speed, setSpeed, toggle, pause: () => setPlaying(false) };
+  return { playing, position, toggle, pause: () => setPlaying(false) };
 }

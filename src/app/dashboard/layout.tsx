@@ -37,8 +37,8 @@ export default async function DashboardLayout({
         <div className="border-t border-white/8 p-3">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="grid size-9 shrink-0 place-items-center rounded-xl border border-violet-300/25 bg-violet-400/10">
-                <span className="text-xs font-bold text-violet-200">{session.user?.name?.charAt(0) || "U"}</span>
+              <div className="grid size-9 shrink-0 place-items-center rounded-xl border border-brand-300/25 bg-brand-400/10">
+                <span className="text-xs font-bold text-brand-200">{session.user?.name?.charAt(0) || "U"}</span>
               </div>
               <div className="flex-1 overflow-hidden">
                 <p className="text-sm font-medium text-zinc-200 truncate">{session.user?.name}</p>
@@ -52,7 +52,7 @@ export default async function DashboardLayout({
 
       {/* Main Content Area */}
       <main className="workspace-nav min-h-0 min-w-0 flex-1 overflow-y-auto max-md:[&:not(:has([data-stage-reader],[data-rehearsal-screen=focus]))]:pb-[calc(4rem+env(safe-area-inset-bottom))] max-md:scroll-pb-20">
-        <div className="workspace-main-content mx-auto min-h-full w-full max-w-[76rem] px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-9 max-md:px-3! max-md:py-3!">
+        <div className="workspace-main-content min-h-full w-full px-4 py-5 sm:px-6 sm:py-7 lg:px-7 lg:py-9 max-md:px-3 max-md:py-3">
           <div className="workspace-global-alerts"><GlobalAlerts /></div>
           {children}
         </div>

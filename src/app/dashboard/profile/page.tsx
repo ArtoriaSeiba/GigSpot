@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { ProfileCoverPlaceholder, ProfileMediaControl, ProfileMediaControls, profileInitials } from "@/components/profile-media-controls";
 import { bandRoleLabel } from "@/lib/utils";
-import { CalendarDays, Loader2, Save, Phone, FileText, Music2, Trash2, Image as ImageIcon } from "lucide-react";
+import { CalendarDays, Loader2, Save, Phone, FileText, Music2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { resizeUpload } from "@/lib/resize-upload";
 import { workspaceRequest } from "@/lib/workspace-requests";
@@ -36,12 +37,25 @@ export default function ProfilePage() {
   const [coverImage, setCoverImage] = useState<string | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [removeCover, setRemoveCover] = useState(false);
-  
+
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const selectedPresets = useRef<Partial<Record<"avatar" | "cover", File>>>({});
+
+  function chooseProfilePreset(type: "avatar" | "cover", file: File) {
+    selectedPresets.current[type] = file;
+    if (type === "cover") {
+      setCoverImage(URL.createObjectURL(file));
+      setRemoveCover(false);
+    } else {
+      setImage(URL.createObjectURL(file));
+      setRemoveAvatar(false);
+    }
+  }
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'cover') => {
     const file = e.target.files?.[0];
+    if (file) delete selectedPresets.current[type];
     if (!file) return;
     if (type === "avatar") {
       setImage(URL.createObjectURL(file));
@@ -79,6 +93,7 @@ export default function ProfilePage() {
   }, [loadAttempt]);
 
   function removeImage(type: "avatar" | "cover") {
+    delete selectedPresets.current[type];
     const input = type === "avatar" ? avatarInputRef.current : coverInputRef.current;
     if (input) input.value = "";
     if (type === "avatar") {
@@ -98,8 +113,8 @@ export default function ProfilePage() {
     try {
       const form = new FormData();
       Object.entries({ name, availability, phone, bio }).forEach(([key, value]) => form.set(key, value));
-      const avatar = avatarInputRef.current?.files?.[0];
-      const cover = coverInputRef.current?.files?.[0];
+      const avatar = selectedPresets.current.avatar ?? avatarInputRef.current?.files?.[0];
+      const cover = selectedPresets.current.cover ?? coverInputRef.current?.files?.[0];
       if (avatar) form.set("avatarFile", await resizeUpload(avatar, 512));
       if (cover) form.set("coverFile", await resizeUpload(cover, 1600));
       if (removeAvatar) form.set("removeAvatar", "true");
@@ -111,6 +126,7 @@ export default function ProfilePage() {
       setRemoveCover(false);
       if (avatarInputRef.current) avatarInputRef.current.value = "";
       if (coverInputRef.current) coverInputRef.current.value = "";
+      selectedPresets.current = {};
       toast.success("Profile updated successfully.");
     } catch (error) {
       setSaveError(error instanceof Error && !(error instanceof TypeError) ? error.message : "Could not save your profile. Try again.");
@@ -121,13 +137,13 @@ export default function ProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto space-y-8 animate-pulse relative px-2 pb-24 max-md:space-y-4 max-md:px-0 max-md:pb-0">
+      <div className="space-y-8 animate-pulse relative pb-24 max-md:space-y-4 max-md:pb-0">
         <header className="mb-8">
           <div className="h-10 bg-zinc-800/50 rounded-lg w-64 mb-3 max-md:h-6 max-md:w-40"></div>
           <div className="h-4 bg-zinc-800/50 rounded-lg w-96 max-md:max-w-full"></div>
         </header>
 
-        <div className="space-y-16 mt-8 max-md:space-y-4 max-md:mt-3">
+        <div className="setroom-profile-form mt-8 max-md:mt-3">
           {/* Cover Photo Skeleton */}
           <div className="glass-card rounded-[2rem] border border-zinc-800/50 relative mb-12">
             <div className="h-64 md:h-80 w-full bg-zinc-800/30 rounded-[2rem] max-md:h-32"></div>
@@ -169,7 +185,7 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-          
+
           {/* My bands Skeleton */}
           <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800/50 max-md:p-3">
             <div className="h-7 bg-zinc-800/50 rounded-lg w-32 mb-6"></div>
@@ -185,10 +201,10 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in relative px-2 pb-24 max-md:space-y-4 max-md:px-0 max-md:pb-0">
+    <div className="space-y-8 animate-fade-in relative pb-24 max-md:space-y-4 max-md:pb-0">
       <header className="workspace-header">
         <div>
-          <h1>My Profile</h1>
+          <span className="showprint-label">Your pass</span><h1>My Profile</h1>
           <p>Manage your personal settings, identity, and availability.</p>
         </div>
       </header>
@@ -202,81 +218,57 @@ export default function ProfilePage() {
             setLoadAttempt((attempt) => attempt + 1);
           }}>Try Again</button>
         </div>
-      ) : <form onSubmit={handleSave} className="space-y-16 mt-8 max-md:space-y-4 max-md:mt-3">
-        
-        {/* Cover Photo */}
-        <div className="glass-card rounded-[2rem] border border-zinc-800 overflow-visible relative group mb-12">
-          <div className="h-64 md:h-80 w-full bg-zinc-900 relative rounded-[2rem] overflow-hidden max-md:h-32">
-            {coverImage ? (
-              <Image src={coverImage} alt="Cover" fill unoptimized className="object-cover" />
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600">
-                <ImageIcon className="w-12 h-12 mb-2 opacity-50" />
-                <span className="text-sm font-medium">No Cover Photo</span>
-              </div>
-            )}
-            
-            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4 max-md:inset-auto max-md:top-2 max-md:right-2 max-md:gap-1 max-md:bg-transparent max-md:opacity-100">
-              <button type="button" onClick={() => coverInputRef.current?.click()} className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl backdrop-blur-md font-bold transition-colors max-md:min-h-11 max-md:px-3 max-md:py-2 max-md:text-xs">
-                Upload Cover Photo
-              </button>
-              {coverImage && (
-                <button type="button" disabled={isSaving} onClick={() => removeImage("cover")} className="p-3 bg-red-500/20 hover:bg-red-500/40 text-red-300 rounded-xl backdrop-blur-md transition-colors" title="Remove Cover Photo">
-                  <Trash2 className="w-5 h-5" />
-                </button>
-              )}
-              <input type="file" disabled={isSaving} ref={coverInputRef} onChange={(e) => handleImageChange(e, 'cover')} accept="image/jpeg,image/png,image/webp" className="hidden" />
+      ) : <form onSubmit={handleSave} className="setroom-profile-form mt-8 max-md:mt-3">
+
+        <div className="setroom-id-cover glass-card rounded-2xl" data-has-cover={coverImage ? "true" : undefined}>
+          {coverImage ? (
+            <div className="setroom-profile-cover">
+              <Image src={coverImage} alt="Profile cover" width={640} height={640} unoptimized className="setroom-profile-cover-photo" />
             </div>
-          </div>
-          
-          {/* Avatar overlay */}
-          <div className="absolute -bottom-10 left-8 md:left-12 flex items-end max-md:-bottom-3 max-md:left-3">
-            <div className="relative group/avatar">
-              <div className="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-zinc-950 border-4 border-zinc-900 overflow-hidden relative shadow-2xl max-md:size-16 max-md:overflow-visible">
-                {image ? (
-                  <Image src={image} alt="Profile" fill unoptimized className="object-cover max-md:rounded-[inherit]" />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 bg-zinc-900 max-md:rounded-[inherit]">
-                    <ImageIcon className="w-8 h-8 opacity-50" />
-                  </div>
-                )}
-                
-                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 max-md:inset-auto max-md:left-full max-md:bottom-0 max-md:ml-2 max-md:flex-row max-md:gap-1 max-md:bg-transparent max-md:opacity-100">
-                  <button type="button" onClick={() => avatarInputRef.current?.click()} className="text-xs text-white font-bold bg-white/20 px-3 py-2 rounded-lg backdrop-blur-sm max-md:min-h-11 max-md:whitespace-nowrap">
-                    Change Photo
-                  </button>
-                  {image && (
-                    <button type="button" disabled={isSaving} onClick={() => removeImage("avatar")} className="text-xs text-red-300 font-bold bg-red-500/20 hover:bg-red-500/40 px-3 py-2 rounded-lg backdrop-blur-sm max-md:min-h-11">
-                      Remove
-                    </button>
-                  )}
-                  <input type="file" disabled={isSaving} ref={avatarInputRef} onChange={(e) => handleImageChange(e, 'avatar')} accept="image/jpeg,image/png,image/webp" className="hidden" />
-                </div>
-              </div>
+          ) : <ProfileCoverPlaceholder />}
+          <div className="setroom-profile-media-row">
+            <div className="setroom-profile-identity">
+            <div className="setroom-profile-thumb">
+              {image ? <Image src={image} alt="Profile photo" fill unoptimized className="object-cover" /> : <span className="profile-default-initials" aria-hidden="true">{profileInitials(name)}</span>}
             </div>
+              <strong className="min-w-0 wrap-anywhere">{name || "Your profile"}</strong>
+            </div>
+
+              <ProfileMediaControls>
+                <ProfileMediaControl label="Cover" editLabel={coverImage ? "Change cover photo" : "Add cover photo"} removeLabel="Remove cover photo"
+                  disabled={isSaving} displayName={name} onPreset={(file) => chooseProfilePreset("cover", file)} onEdit={() => coverInputRef.current?.click()} onRemove={coverImage ? () => removeImage("cover") : undefined}>
+                  <input type="file" ref={coverInputRef} disabled={isSaving} onChange={(event) => handleImageChange(event, "cover")} accept="image/jpeg,image/png,image/webp" className="hidden" />
+                </ProfileMediaControl>
+                <ProfileMediaControl label="Photo" editLabel={image ? "Change profile photo" : "Add profile photo"} removeLabel="Remove profile photo"
+                  disabled={isSaving} displayName={name} onPreset={(file) => chooseProfilePreset("avatar", file)} onEdit={() => avatarInputRef.current?.click()} onRemove={image ? () => removeImage("avatar") : undefined}>
+                  <input type="file" ref={avatarInputRef} disabled={isSaving} onChange={(event) => handleImageChange(event, "avatar")} accept="image/jpeg,image/png,image/webp" className="hidden" />
+                </ProfileMediaControl>
+              </ProfileMediaControls>
+
           </div>
         </div>
 
+        <div className="setroom-profile-fields">
         {/* Basic Info */}
-        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800 max-md:p-3">
+        <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
           <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Basic Information</h3>
           <div className="space-y-6 max-md:space-y-3">
             <div className="space-y-2">
-              <label className="text-xs font-bold text-zinc-500 ml-1">Full Name</label>
-              <input 
-                type="text" 
-                value={name} 
+              <label htmlFor="profile-full-name" className="text-xs font-bold text-zinc-500 ml-1">Full Name</label>
+              <input id="profile-full-name"
+                type="text"
+                value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
-                placeholder="John Doe" 
+                placeholder="John Doe"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-zinc-500 ml-1">Email Address</label>
-              <input 
-                type="email" 
-                value={email} 
+              <label htmlFor="profile-email-address" className="text-xs font-bold text-zinc-500 ml-1">Email Address</label>
+              <input id="profile-email-address"
+                type="email"
+                value={email}
                 disabled
                 className="w-full glass-input rounded-xl px-4 py-3 text-sm text-zinc-400 outline-none opacity-50 cursor-not-allowed bg-black/20 max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
               />
@@ -286,52 +278,52 @@ export default function ProfilePage() {
         </div>
 
         {/* Contact & Availability */}
-        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800 max-md:p-3">
+        <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
           <h3 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-base">Contact & Details</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <label className="text-xs font-bold text-zinc-500 ml-1 flex items-center gap-2">
-                <Phone className="w-4 h-4 text-indigo-400" /> Phone Number
+                <Phone className="w-4 h-4 text-brand-400" /> Phone Number
               </label>
-              <input 
+              <input
                 type="tel"
-                value={phone} 
+                value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
-                placeholder="+1 (555) 000-0000" 
+                placeholder="+1 (555) 000-0000"
               />
             </div>
-            
+
             <div className="space-y-2">
               <label className="text-xs font-bold text-zinc-500 ml-1 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-indigo-400" /> Short Bio
+                <FileText className="w-4 h-4 text-brand-400" /> Short Bio
               </label>
-              <input 
+              <input
                 type="text"
-                value={bio} 
+                value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
-                placeholder="Bassist, 10 years experience..." 
+                placeholder="Bassist, 10 years experience..."
               />
             </div>
-            
+
             <div className="space-y-2 md:col-span-2">
               <label className="text-xs font-bold text-zinc-500 ml-1 flex items-center gap-2">
                 <CalendarDays className="w-4 h-4 text-emerald-400" /> My Availability Notes
               </label>
-              <textarea 
+              <textarea
                 rows={3}
-                value={availability} 
+                value={availability}
                 onChange={(e) => setAvailability(e.target.value)}
                 className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white outline-none resize-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base"
-                placeholder="E.g., I'm usually free on weekends, but busy every Tuesday night." 
+                placeholder="E.g., I'm usually free on weekends, but busy every Tuesday night."
               />
             </div>
           </div>
         </div>
 
         {/* My bands */}
-        <div className="glass-card rounded-[2rem] p-8 md:p-10 border border-zinc-800 max-md:p-3">
+        <div className="setroom-field-section glass-card border p-5 md:p-7 max-md:p-3">
           <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2 max-md:mb-2 max-md:text-base">
             <Music2 className="w-5 h-5 text-cyan-400" /> My Bands
           </h3>
@@ -344,7 +336,7 @@ export default function ProfilePage() {
               {bands.map((b) => (
                 <div key={b.bandId} className="bg-zinc-900/50 hover:bg-zinc-900 rounded-2xl p-5 flex flex-col border border-zinc-800/50 transition-colors">
                   <span className="font-bold text-white text-lg">{b.band.name}</span>
-                  <span className="text-xs font-bold text-indigo-400 mt-2">{bandRoleLabel(b.bandRole)}</span>
+                  <span className="text-xs font-bold text-brand-400 mt-2">{bandRoleLabel(b.bandRole)}</span>
                 </div>
               ))}
             </div>
@@ -352,9 +344,9 @@ export default function ProfilePage() {
         </div>
 
         {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}
-        <div className="flex justify-end pt-4 max-md:sticky max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:rounded-xl max-md:border max-md:border-(--gig-stroke) max-md:bg-(--gig-surface-deep) max-md:p-2">
-          <button 
-            type="submit" disabled={isSaving} 
+        <div className="flex justify-end pt-4 setroom-save-actions max-md:pt-2">
+          <button
+            type="submit" disabled={isSaving}
             className="workspace-primary"
           >
             {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
@@ -362,6 +354,7 @@ export default function ProfilePage() {
           </button>
         </div>
 
+        </div>
       </form>}
     </div>
   );

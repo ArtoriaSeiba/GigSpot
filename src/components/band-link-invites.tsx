@@ -10,7 +10,7 @@ import { workspaceErrorMessage, workspaceMutation, workspaceRequest } from "@/li
 
 const endpoint = "/api/band/invite-link";
 const statuses: Record<InviteStatus, { label: string; style: string }> = {
-  pending: { label: "Pending", style: "bg-violet-400/15 text-violet-200" },
+  pending: { label: "Pending", style: "bg-brand-400/15 text-brand-200" },
   accepted: { label: "Accepted", style: "bg-emerald-400/15 text-emerald-200" },
   expired: { label: "Expired", style: "bg-zinc-700/50 text-zinc-200" },
   revoked: { label: "Revoked", style: "bg-red-400/15 text-red-200" },
@@ -233,7 +233,7 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
         <WorkspaceDialog title="Invite Member" busy={busy} onDismiss={closeCreator}>
           <div className="space-y-5">
             <div className="workspace-row flex min-w-0 items-center gap-3 rounded-xl border p-3.5 max-md:gap-2 max-md:p-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-violet-300/20 bg-violet-400/15 text-violet-100">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-brand-300/20 bg-brand-400/15 text-brand-100">
                 <Users aria-hidden="true" className="size-5" />
               </span>
               <div className="min-w-0">
@@ -253,7 +253,7 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
                   </p>
                 </div>
                 {!shareUrl && (
-                  <p id="invite-whatsapp-availability" className="rounded-xl border border-violet-300/20 bg-violet-400/10 p-3 text-sm leading-relaxed text-zinc-200">
+                  <p id="invite-whatsapp-availability" className="rounded-xl border border-brand-300/20 bg-brand-400/10 p-3 text-sm leading-relaxed text-zinc-200">
                     WhatsApp sharing is available from GigSpot’s public HTTPS address. Use Copy Link to test this invite on this computer.
                   </p>
                 )}
@@ -280,10 +280,10 @@ export function BandLinkInvites({ bandName, open, onClose }: { bandName: string;
                   <p className="text-sm leading-relaxed text-zinc-300">Create a link to share with one bandmate.</p>
                   <ul className="flex flex-wrap gap-2 text-xs font-medium text-zinc-200">
                     <li className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5">
-                      <UserRound aria-hidden="true" className="size-3.5 text-violet-200" /> Single Use
+                      <UserRound aria-hidden="true" className="size-3.5 text-brand-200" /> Single Use
                     </li>
                     <li className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5">
-                      <Clock3 aria-hidden="true" className="size-3.5 text-violet-200" /> Expires In 7 Days
+                      <Clock3 aria-hidden="true" className="size-3.5 text-brand-200" /> Expires In 7 Days
                     </li>
                   </ul>
                   <p className="text-xs leading-relaxed text-zinc-400">Create the link to see Copy Link and Share On WhatsApp.</p>

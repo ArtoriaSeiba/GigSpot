@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Briefcase, Plus, Loader2, X, AlertTriangle, ShieldCheck, Edit2, Trash2 } from "lucide-react";
+import { Briefcase, Plus, Loader2, AlertTriangle, ShieldCheck, Edit2, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
+import { WorkspaceDialog, useWorkspaceConfirm } from "@/components/workspace-dialog";
 import { WorkspaceRequestError, workspaceErrorMessage, workspaceMutation, workspaceRequest, type BandRole } from "@/lib/workspace-requests";
 
 type GearItem = {
@@ -14,7 +15,11 @@ type GearItem = {
   assignedTo: string | null;
 };
 
+type GearMember = { user: { name: string | null; email: string | null } };
+type GearRoster = { status: "loading" | "error" } | { status: "ready"; names: string[] };
+
 export default function GearInventoryPage() {
+  const { ask, confirmation } = useWorkspaceConfirm();
   const [gearItems, setGearItems] = useState<GearItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -22,6 +27,8 @@ export default function GearInventoryPage() {
   const [formError, setFormError] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGear, setEditingGear] = useState<GearItem | null>(null);
+  const [roster, setRoster] = useState<GearRoster>({ status: "loading" });
+  const [rosterAttempt, setRosterAttempt] = useState(0);
 
   // Form State
   const [name, setName] = useState("");
@@ -46,6 +53,7 @@ export default function GearInventoryPage() {
       setAssignedTo("");
     }
     setFormError("");
+    setRoster({ status: "loading" });
     setIsModalOpen(true);
   };
 
@@ -74,6 +82,21 @@ export default function GearInventoryPage() {
     return () => controller.abort();
   }, [loadAttempt]);
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const controller = new AbortController();
+    workspaceRequest<{ members: GearMember[] }>("/api/band/members", "Could not load band members.", { signal: controller.signal })
+      .then(({ members }) => {
+        if (controller.signal.aborted) return;
+        const labels = members.map(({ user }) => user.name?.trim() || user.email?.trim() || "").filter(Boolean);
+        setRoster({ status: "ready", names: Array.from(new Set(labels)).sort((a, b) => a.localeCompare(b)) });
+      })
+      .catch(() => { if (!controller.signal.aborted) setRoster({ status: "error" }); });
+    return () => controller.abort();
+  }, [isModalOpen, rosterAttempt]);
+
+  const memberNames = roster.status === "ready" ? roster.names : [];
+
   const handleAddGear = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -93,7 +116,7 @@ export default function GearInventoryPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this gear item?")) return;
+    if (!(await ask({ title: "Delete this gear item?", action: "Delete Item", danger: true }))) return;
     try {
       await workspaceMutation("/api/gear", "DELETE", { id }, "Could not delete the gear item. Try again.");
       refreshGear();
@@ -103,12 +126,12 @@ export default function GearInventoryPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 animate-fade-in relative max-md:space-y-3">
-      <header className="workspace-header">
+    <div className="space-y-8 animate-fade-in relative max-md:space-y-3">
+      <header className="workspace-header workspace-header-inline-mobile">
         <div>
-          <h1>Gear Inventory</h1></div>
+          <span className="showprint-label">Backline</span><h1>Gear Inventory</h1></div>
         {bandRole === "ADMIN" && (
-          <motion.button 
+          <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => openModal()}
@@ -127,7 +150,7 @@ export default function GearInventoryPage() {
         </div>
       ) : isLoading ? (
         <div className="glass-card rounded-3xl p-6 mt-8 animate-pulse max-md:mt-0 max-md:p-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-md:grid-cols-2 max-md:gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-md:gap-2 min-[25rem]:max-md:grid-cols-2">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div key={i} className="glass p-5 rounded-2xl border border-zinc-800/50 bg-zinc-900/20 max-md:min-w-0 max-md:p-3">
                 <div className="h-6 w-3/4 bg-zinc-800/50 rounded-lg mb-4"></div>
@@ -157,23 +180,24 @@ export default function GearInventoryPage() {
               <p className="text-zinc-400">Add instruments, cables, and PA equipment to manage who holds what.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-md:grid-cols-2 max-md:gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-md:gap-2 min-[25rem]:max-md:grid-cols-2">
               <AnimatePresence>
-                {gearItems.map((item) => (
-                  <motion.div 
+                {gearItems.map((item, index) => (
+                  <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.9 }}
-                    key={item.id} 
-                    className="glass p-5 rounded-2xl border border-zinc-800/50 hover:border-amber-500/30 transition-colors group relative max-md:flex max-md:min-w-0 max-md:flex-col max-md:p-3"
+                    key={item.id}
+                    className="setroom-roadcase border p-4 group relative flex min-w-0 flex-col max-md:p-3"
                   >
                     {bandRole === "ADMIN" && (
-                      <div className="absolute top-2 right-2 flex gap-1 transition-opacity max-md:static max-md:order-last max-md:mt-auto max-md:justify-end">
-                        <button onClick={() => openModal(item)} className="p-1.5 rounded-lg bg-zinc-900/80 text-zinc-400 hover:text-indigo-400 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center"><Edit2 className="w-4 h-4" /></button>
-                        <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded-lg bg-zinc-900/80 text-zinc-400 hover:text-red-400 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center"><Trash2 className="w-4 h-4" /></button>
+                      <div className="order-last mt-auto flex justify-end gap-1 pt-3">
+                        <button aria-label={`Edit ${item.name}`} onClick={() => openModal(item)} className="p-1.5 rounded-lg bg-zinc-900/80 text-zinc-400 hover:text-brand-400 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center"><Edit2 className="w-4 h-4" /></button>
+                        <button aria-label={`Delete ${item.name}`} onClick={() => handleDelete(item.id)} className="p-1.5 rounded-lg bg-zinc-900/80 text-zinc-400 hover:text-red-400 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center"><Trash2 className="w-4 h-4" /></button>
                       </div>
                     )}
-                    <div className="flex justify-between items-start mb-3 pr-14 max-md:mb-2 max-md:pr-0">
+                    <div aria-hidden="true" className="setroom-roadcase-tag"><Briefcase className="size-4" /> KIT {String(index + 1).padStart(2, "0")}</div>
+                    <div className="mb-2 min-w-0">
                       <h3 className="text-lg font-bold text-zinc-100 max-md:wrap-anywhere max-md:text-sm">{item.name}</h3>
                     </div>
                     <div className="mb-4 max-md:mb-1">
@@ -181,7 +205,7 @@ export default function GearInventoryPage() {
                         {item.type.toLowerCase() === "pa system" ? "PA System" : item.type}
                       </span>
                     </div>
-                    
+
                     <div className="space-y-2 mt-4 text-sm border-t border-zinc-800/50 pt-3 max-md:mt-1 max-md:pt-2 max-md:text-xs">
                       <div className="flex items-center justify-between text-zinc-400 max-md:flex-wrap max-md:gap-x-2 max-md:wrap-anywhere">
                         <span className="flex items-center gap-2">
@@ -207,28 +231,18 @@ export default function GearInventoryPage() {
 
       {/* Add Gear Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="glass-card rounded-3xl w-full max-w-lg p-6 border border-zinc-700/50 shadow-2xl relative max-md:max-h-[calc(100dvh-1.5rem)] max-md:overflow-y-auto max-md:p-3"
-          >
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-4 right-4 text-zinc-400 hover:text-white max-md:top-1 max-md:right-1 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center">
-              <X className="w-5 h-5" />
-            </button>
-            <h2 className="text-2xl font-bold text-white mb-6 max-md:mb-2 max-md:text-lg max-md:pr-11">{editingGear ? "Edit Gear" : "Log New Gear"}</h2>
-            
+        <WorkspaceDialog title={editingGear ? "Edit Gear" : "Log New Gear"} busy={isSubmitting} onDismiss={() => setIsModalOpen(false)}>
             <form onSubmit={handleAddGear} className="space-y-4">
               {formError && <p role="alert" className="text-sm text-red-300">{formError}</p>}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 ml-1">Item Name / Model</label>
-                <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="Fender Stratocaster" />
+                <label htmlFor="gear-name" className="text-xs font-medium text-zinc-300 ml-1">Item Name / Model</label>
+                <input id="gear-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="Fender Stratocaster" />
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-zinc-300 ml-1">Category</label>
-                  <select value={type} onChange={(e) => setType(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
+                  <label htmlFor="gear-category" className="text-xs font-medium text-zinc-300 ml-1">Category</label>
+                  <select id="gear-category" value={type} onChange={(e) => setType(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
                     <option value="Instrument">Instrument</option>
                     <option value="PA System">PA System</option>
                     <option value="Cables/Misc">Cables/Misc</option>
@@ -236,8 +250,8 @@ export default function GearInventoryPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-zinc-300 ml-1">Condition</label>
-                  <select value={condition} onChange={(e) => setCondition(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
+                  <label htmlFor="gear-condition" className="text-xs font-medium text-zinc-300 ml-1">Condition</label>
+                  <select id="gear-condition" value={condition} onChange={(e) => setCondition(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none [color-scheme:dark] max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base">
                     <option value="Excellent">Excellent</option>
                     <option value="Good">Good</option>
                     <option value="Fair">Fair</option>
@@ -247,23 +261,35 @@ export default function GearInventoryPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 ml-1">Assigned Member (Optional)</label>
-                <input type="text" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="Band member name" />
+                <label htmlFor="gear-owner" className="text-xs font-medium text-zinc-300 ml-1">Assigned Member (Optional)</label>
+                <select id="gear-owner" value={assignedTo} disabled={isSubmitting || roster.status !== "ready"} onChange={(e) => setAssignedTo(e.target.value)} className="workspace-input [color-scheme:dark]">
+                  <option value="">Unassigned</option>
+                  {assignedTo && !memberNames.includes(assignedTo) && <option value={assignedTo}>{assignedTo} (current)</option>}
+                  {memberNames.map((member) => <option key={member} value={member}>{member}</option>)}
+                </select>
+                {roster.status === "loading" && <p role="status" className="text-xs text-zinc-400">Loading band members…</p>}
+                {roster.status === "ready" && memberNames.length === 0 && <p className="text-xs text-zinc-400">No band members to assign yet.</p>}
+                {roster.status === "error" && (
+                  <p role="status" className="text-xs text-zinc-300">
+                    Could not load band members.{" "}
+                    <button type="button" className="text-brand-200 underline" onClick={() => { setRoster({ status: "loading" }); setRosterAttempt((value) => value + 1); }}>Try again</button>
+                  </p>
+                )}
               </div>
 
-              <div className="pt-4 flex gap-3">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-3 rounded-xl font-medium text-sm text-zinc-300 glass hover:bg-white/5 transition-colors">
+              <div className="dialog-actions">
+                <button type="button" disabled={isSubmitting} onClick={() => setIsModalOpen(false)} className="workspace-secondary">
                   Cancel
                 </button>
-                <button type="submit" disabled={isSubmitting} className="flex-1 py-3 rounded-xl font-medium text-sm text-white bg-amber-600 hover:bg-amber-500 transition-colors flex items-center justify-center gap-2">
+                <button type="submit" disabled={isSubmitting} className="workspace-primary">
                   {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {editingGear ? "Update Gear" : "Save Gear"}
                 </button>
               </div>
             </form>
-          </motion.div>
-        </div>
+        </WorkspaceDialog>
       )}
+      {confirmation}
     </div>
   );
 }

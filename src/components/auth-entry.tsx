@@ -80,7 +80,7 @@ function EntryForm({ register, initialCallback, googleEnabled, signInError }: { 
   return (
     <AuthLayout registration={register} title={register ? "Create Account" : "Sign In"} description={inviteName && inviteName.path === invite
       ? `Continue to your invitation from ${inviteName.band}.`
-      : invite ? "Continue to your band invitation." : register ? "Set up your GigSpot account." : "Open your GigSpot workspace."}>
+      : invite ? "Continue to your band invitation." : register ? "Set up your GigSpot account." : "Pick up where the band left off."}>
       {signInError && <AuthMessage>{signInError}</AuthMessage>}
       {googleEnabled && <GoogleContinue destination={destination} disabled={busy} />}
       {params.get("created") === "1" && !register && <p role="status" className="text-sm text-emerald-200">Account created. Sign in with your email to continue.</p>}
@@ -95,7 +95,7 @@ function EntryForm({ register, initialCallback, googleEnabled, signInError }: { 
         </div>
         <PasswordField id="password" isNew={register} />
         {register ? <PasswordField id="confirmation" label="Confirm Password" isNew /> :
-          <Link href={authHref("/forgot-password", callback)} className="block w-fit text-xs font-semibold text-violet-200 hover:underline">Forgot Password?</Link>}
+          <Link href={authHref("/forgot-password", callback)} className="block w-fit text-xs font-semibold text-brand-200 hover:underline">Forgot Password?</Link>}
         <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">
           {busy && <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />}
           {busy ? (register ? "Creating Account…" : "Signing In…") : register ? "Create Account" : "Sign In"}
@@ -103,7 +103,7 @@ function EntryForm({ register, initialCallback, googleEnabled, signInError }: { 
       </form>
       <p className="auth-switch text-center text-sm text-zinc-400">
         {register ? "Already have an account?" : "New to GigSpot?"}{" "}
-        <Link href={authHref(register ? "/login" : "/register", callback)} className="font-semibold text-violet-200 hover:underline">
+        <Link href={authHref(register ? "/login" : "/register", callback)} className="font-semibold text-brand-200 hover:underline">
           {register ? "Sign In" : "Create Account"}
         </Link>
       </p>

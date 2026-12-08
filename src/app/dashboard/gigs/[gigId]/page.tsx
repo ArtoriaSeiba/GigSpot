@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Calendar, GripVertical, ListMusic, MessageCircle, Music, NotebookPen, Play, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { formatGigDate } from "@/lib/gig-calendar";
 import { Reorder, useDragControls } from "framer-motion";
 import toast from "react-hot-toast";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
@@ -133,7 +134,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
             }}>Try Again</button>
           </>
         )}
-        {state.status !== "loading" && <Link href="/dashboard/gigs" className="block text-sm text-indigo-300">Back To Gigs</Link>}
+        {state.status !== "loading" && <Link href="/dashboard/gigs" className="block text-sm text-brand-300">Back To Gigs</Link>}
       </section>
     );
   }
@@ -232,10 +233,10 @@ function GigSetlist({ gigId }: { gigId: string }) {
       <Link href="/dashboard/gigs" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-zinc-300 hover:text-white">
         <ArrowLeft aria-hidden="true" className="size-4" /> Back To Gigs
       </Link>
-      <header className="workspace-header">
+      <header className="workspace-header workspace-header-tools-mobile">
         <div className="min-w-0">
           <h1 className="break-words">{gig.title}</h1>
-          <p className="flex items-center gap-2"><Calendar aria-hidden="true" className="size-4" />{new Date(gig.date).toLocaleDateString()}</p>
+          <p className="flex items-center gap-2"><Calendar aria-hidden="true" className="size-4" />{formatGigDate(gig.date)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {savedSetlist && savedSongs.length > 0 && !draft && (
@@ -254,7 +255,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
         </div>
       </header>
 
-      <div className={`grid items-start gap-4 ${isAdmin ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+      <div className={`grid items-stretch gap-4 ${isAdmin ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
         <section className="workspace-panel space-y-4" aria-labelledby="setlist-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="setlist-title" className="text-lg font-semibold">Gig Setlist</h2>
@@ -264,7 +265,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
             <p className="text-sm text-zinc-400">Drag the handles or use the arrow buttons to move songs. Save the order when you’re done.</p>
           )}
           {draft && (
-            <div className="space-y-3 rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-3">
+            <div className="space-y-3 rounded-lg border border-brand-500/30 bg-brand-500/10 p-3">
               <p role={saveStatus === "error" ? "alert" : "status"} className="text-sm">
                 {saveStatus === "error" ? "Could not save the order. Retry or discard your changes." : pending === "order" ? "Saving order…" : "Save or discard your new order before adding or removing songs."}
               </p>
@@ -280,7 +281,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
           {saveStatus === "saved" && <p role="status" className="text-sm text-emerald-300">Order Saved.</p>}
           {songs.length === 0 ? (
             <div className="space-y-2 py-6 text-center">
-              <Music aria-hidden="true" className="mx-auto size-7 text-indigo-300" />
+              <Music aria-hidden="true" className="mx-auto size-7 text-brand-300" />
               <p className="font-medium">No Songs In This Setlist Yet</p>
               <p className="text-sm text-zinc-400">{isAdmin ? "Add songs from your band’s repertoire." : "Songs will appear here when a band admin adds them."}</p>
             </div>
@@ -297,7 +298,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
           <section className="workspace-panel space-y-4" aria-labelledby="setlist-picker-title">
             <h2 id="setlist-picker-title" className="text-lg font-semibold">Add From Repertoire</h2>
             {availableSongs.length === 0 ? (
-              <p className="text-sm text-zinc-400">Your repertoire is empty. <Link href="/dashboard/repertoire" className="text-indigo-300 underline">Add Songs To The Repertoire</Link></p>
+              <p className="text-sm text-zinc-400">Your repertoire is empty. <Link href="/dashboard/repertoire" className="text-brand-300 underline">Add Songs To The Repertoire</Link></p>
             ) : available.length === 0 ? (
               <p className="text-sm text-zinc-400">All repertoire songs are in the setlist.</p>
             ) : (
@@ -314,7 +315,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
                         <p className="break-words text-sm font-medium">{song.title}</p>
                         {song.artist && <p className="break-words text-xs text-zinc-400">{song.artist}</p>}
                       </div>
-                      <button type="button" disabled={busy || Boolean(draft)} onClick={() => void addSong(song.id)} aria-label={pending === song.id ? `Adding ${song.title}` : `Add ${song.title} to setlist`} className="workspace-icon-button bg-indigo-500/15 text-indigo-200"><Plus aria-hidden="true" className="size-5" /></button>
+                      <button type="button" disabled={busy || Boolean(draft)} onClick={() => void addSong(song.id)} aria-label={pending === song.id ? `Adding ${song.title}` : `Add ${song.title} to setlist`} className="workspace-icon-button bg-brand-500/15 text-brand-200"><Plus aria-hidden="true" className="size-5" /></button>
                     </li>
                   ))}
                 </ul>

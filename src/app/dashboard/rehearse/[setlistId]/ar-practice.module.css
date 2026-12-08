@@ -1,0 +1,460 @@
+.room {
+  --room-ink: #f3b65b;
+  display: grid;
+  min-width: 0;
+  gap: clamp(.625rem, 1.4vw, 1rem);
+}
+
+.roomHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .45rem 1rem;
+  padding: 0 0 .6rem;
+  border-bottom: 1px solid var(--gig-stroke);
+}
+
+.roomHeader h1 {
+  margin: .125rem 0 0;
+  font-size: clamp(1.3rem, 2.1vw, 1.9rem);
+  line-height: 1.05;
+  font-weight: 760;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+
+.roomHeader p:not(.kicker) {
+  color: var(--gig-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.kicker {
+  color: var(--room-ink, #f3b65b);
+  font: 650 .68rem/1.35 var(--font-geist-mono, ui-monospace), monospace;
+  letter-spacing: .105em;
+  text-transform: uppercase;
+}
+
+.layout {
+  display: grid;
+  min-width: 0;
+  gap: clamp(.625rem, 1.4vw, 1rem);
+}
+
+.console {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  min-width: 0;
+  padding: clamp(.625rem, 2vw, 1.125rem);
+}
+
+.console:not([data-rehearsal-screen="inline"]) {
+  padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+}
+
+.consoleHeader {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+}
+
+.cameraMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem .6rem;
+  min-width: 0;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .75rem;
+  font-weight: 650;
+  min-width: 0;
+}
+
+.status > :first-child {
+  width: .4rem;
+  height: .4rem;
+}
+
+.tools,
+.playActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: .375rem;
+}
+
+.tools > *,
+.playActions > * {
+  min-width: 0;
+  min-height: 2.75rem;
+  justify-content: center;
+  line-height: 1.25;
+}
+
+.tools svg,
+.playActions svg {
+  flex-shrink: 0;
+}
+
+.console[data-rehearsal-screen="inline"]:not([data-calibrating="true"]) :global(.rehearsal-viewport) {
+  /* Reserve the live camera frame before the stream starts. */
+  flex: none;
+  min-height: min(15rem, 62dvh);
+  max-height: max(15rem, min(34rem, calc(100dvh - 19rem)));
+}
+
+.cameraIdle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  isolation: isolate;
+  padding: 1rem;
+  text-align: center;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), #363032 12.5%),
+    linear-gradient(to bottom, #0b0a0e, #141318 48%, #0b0a0e);
+}
+
+.cameraIdle::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(20% - 1px), #363032 20%);
+  opacity: .65;
+}
+
+.framing {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: .7rem;
+  --frame-corner: #786958;
+  background:
+    linear-gradient(var(--frame-corner), var(--frame-corner)) left top / 1rem 1px no-repeat,
+    linear-gradient(var(--frame-corner), var(--frame-corner)) left top / 1px 1rem no-repeat,
+    linear-gradient(var(--frame-corner), var(--frame-corner)) right top / 1rem 1px no-repeat,
+    linear-gradient(var(--frame-corner), var(--frame-corner)) right top / 1px 1rem no-repeat,
+    linear-gradient(var(--frame-corner), var(--frame-corner)) left bottom / 1rem 1px no-repeat,
+    linear-gradient(var(--frame-corner), var(--frame-corner)) left bottom / 1px 1rem no-repeat,
+    linear-gradient(var(--frame-corner), var(--frame-corner)) right bottom / 1rem 1px no-repeat,
+    linear-gradient(var(--frame-corner), var(--frame-corner)) right bottom / 1px 1rem no-repeat;
+}
+
+.cameraMessage {
+  display: grid;
+  justify-items: center;
+  gap: .45rem;
+  padding: clamp(.625rem, 2vw, 1.125rem);
+  max-width: 23rem;
+  border-radius: .75rem;
+  background: var(--gig-surface-deep);
+}
+
+.cameraGlyph {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--gig-stroke);
+  color: var(--room-ink);
+  border-radius: .5rem;
+}
+
+.cameraTitle {
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  font-weight: 740;
+  letter-spacing: -.03em;
+}
+
+.playback {
+  flex: none;
+  border: 1px solid var(--gig-stroke);
+  border-radius: .75rem;
+  background: var(--gig-surface-deep);
+  padding: clamp(.625rem, 1.2vw, .875rem);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .625rem .5rem;
+}
+
+.chordStrip,
+.transport,
+.songProgress {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.chordStrip {
+  flex-wrap: wrap;
+  color: var(--gig-muted);
+  line-height: 1.22;
+}
+
+.chordStrip > p,
+.chordStrip li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chordStrip > div {
+  flex: 1 1 3rem;
+  min-width: 0;
+}
+
+.chordStrip ol {
+  flex-wrap: wrap;
+}
+
+.previous {
+  display: none;
+}
+
+.currentChord {
+  display: block;
+  margin-top: .175rem;
+  color: var(--room-ink);
+  font-size: clamp(1.5rem, 3.2vw, 2.4rem);
+  line-height: 1;
+}
+
+.transport {
+  justify-content: flex-end;
+  gap: .25rem;
+}
+
+.transport > button {
+  width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.songProgress,
+.playActions {
+  grid-column: 1 / -1;
+}
+
+.songProgress {
+  font-size: .75rem;
+  color: var(--gig-muted);
+}
+
+.songProgress select {
+  max-width: 14rem;
+}
+
+.playActions > button {
+  flex: 1 1 8rem;
+}
+
+.playActions > span {
+  align-self: center;
+}
+
+.reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.module,
+.legend,
+.queuePanel {
+  min-width: 0;
+  padding: .875rem;
+}
+
+.module > * + * {
+  margin-top: .45rem;
+}
+
+.module h2 {
+  font-size: 1.03rem;
+  font-weight: 700;
+}
+
+.quickShapes,
+.libraryButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .375rem;
+}
+
+.libraryButtons {
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.libraryButtons > button {
+  min-height: 2.75rem;
+}
+
+.queuePanel {
+  display: grid;
+  align-content: start;
+  gap: .75rem;
+  border: 1px solid var(--gig-stroke);
+  border-radius: .75rem;
+  background: var(--gig-surface-deep);
+}
+
+.legend {
+  padding-block: .25rem;
+}
+
+.legend summary {
+  padding-block: .75rem;
+  cursor: pointer;
+  font-weight: 650;
+  font-size: .875rem;
+}
+
+.legend ul {
+  padding-bottom: .75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 36rem) {
+  .tools {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tools > * {
+    width: 100%;
+  }
+
+  .cameraMessage {
+    padding: .55rem;
+  }
+
+  .cameraGlyph {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .reference {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .legend {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 64rem) {
+  .layout:has(.reference) {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 23%);
+  }
+
+  .layout:has(.reference) > .console {
+    align-self: stretch;
+  }
+
+  .console :global(.rehearsal-viewport) {
+    flex-grow: 1;
+  }
+
+  .console[data-rehearsal-screen="inline"]:not([data-calibrating="true"]) :global(.rehearsal-viewport) {
+    max-height: clamp(15rem, calc(100dvh - 25rem), 34rem);
+  }
+
+  .console[data-rehearsal-screen="inline"] {
+    padding: .875rem;
+  }
+
+  .reference {
+    align-content: start;
+  }
+
+  .reference:has(:global([aria-label="Playable Chord Chart"])) {
+    grid-template-rows: max-content max-content minmax(0, 1fr);
+  }
+
+  .playActions > button {
+    flex: 0 1 auto;
+  }
+}
+
+@media (min-width: 86rem) {
+  .previous {
+    display: block;
+    color: var(--gig-muted);
+  }
+}
+
+
+.rotateHint { display: none; }
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotateHint {
+    display: block;
+    flex: none;
+    padding: .35rem .6rem;
+    border: 1px solid var(--gig-stroke);
+    border-radius: .55rem;
+    color: var(--gig-muted);
+    font-size: .75rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 36rem) and (pointer: coarse) {
+  .console:not([data-rehearsal-screen="inline"])[data-calibrating="false"] {
+    gap: .35rem;
+    padding: max(.35rem, env(safe-area-inset-top)) max(.45rem, env(safe-area-inset-right)) max(.35rem, env(safe-area-inset-bottom)) max(.45rem, env(safe-area-inset-left));
+  }
+  .console:not([data-rehearsal-screen="inline"])[data-calibrating="false"] :global(.rehearsal-viewport) {
+    min-height: 6.75rem;
+  }
+  .console:not([data-rehearsal-screen="inline"]) .consoleHeader {
+    gap: .25rem;
+  }
+  .console:not([data-rehearsal-screen="inline"]) .tools { gap: .25rem; }
+  .console:not([data-rehearsal-screen="inline"]) .tools > * {
+    min-height: 2.75rem;
+    padding-inline: .45rem;
+    font-size: .72rem;
+  }
+  .console:not([data-rehearsal-screen="inline"]) .controls {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: .25rem .45rem;
+  }
+  .console:not([data-rehearsal-screen="inline"]) .songProgress { grid-row: 2; }
+  .console:not([data-rehearsal-screen="inline"]) .playActions {
+    grid-column: 3;
+    grid-row: 1;
+    gap: .25rem;
+  }
+  .console:not([data-rehearsal-screen="inline"]) .playActions > button {
+    flex: 0 1 auto;
+    width: auto;
+    padding-inline: .5rem;
+    font-size: .72rem;
+  }
+  .console:not([data-rehearsal-screen="inline"]) .currentChord { font-size: 1.5rem; }
+  .fullscreenLegend { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+}

@@ -60,8 +60,8 @@ function ResetForm() {
           <button type="submit" disabled={busy} className="workspace-primary w-full sm:w-full">{busy ? "Saving…" : "Update Password"}</button>
         </form>
       )}
-      {!saved && <Link href={authHref("/forgot-password", callback)} className="block text-sm text-violet-200 hover:underline">Request A New Link</Link>}
-      <Link href={authHref("/login", callback)} className={saved ? "workspace-primary" : "block text-sm font-semibold text-violet-200 hover:underline"}>Back To Sign In</Link>
+      {!saved && <Link href={authHref("/forgot-password", callback)} className="block text-sm text-brand-200 hover:underline">Request A New Link</Link>}
+      <Link href={authHref("/login", callback)} className={saved ? "workspace-primary" : "block text-sm font-semibold text-brand-200 hover:underline"}>Back To Sign In</Link>
     </AuthLayout>
   );
 }

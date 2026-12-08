@@ -6,13 +6,14 @@ export default function RehearsePage() {
     <div className="space-y-6 max-md:space-y-3">
       <header className="workspace-header">
         <div>
-          <h1>Rehearse</h1>
+          <span className="showprint-label">Soundcheck</span><h1>Rehearse</h1>
           <p>Run through your setlist, tune your instrument, or practice chord changes.</p>
         </div>
       </header>
 
-      <section className="workspace-panel workspace-hero workspace-hero-art flex min-h-64 flex-col items-start justify-center gap-4 max-md:min-h-0 max-md:gap-3 max-md:p-4" aria-labelledby="demo-title">
-        <div className="space-y-2 sm:max-w-[55%]">
+      <section className="setroom-rig workspace-panel" aria-labelledby="demo-title">
+        <div className="setroom-rig-copy">
+        <div className="space-y-2">
           <h2 id="demo-title" className="text-3xl font-bold tracking-tight sm:text-4xl max-md:text-xl!">AR Practice</h2>
           <p className="max-w-md text-sm leading-relaxed text-zinc-200">
             Practice guitar shapes, build a chord drill, or follow a song from your repertoire.
@@ -21,24 +22,29 @@ export default function RehearsePage() {
         <Link href="/dashboard/rehearse/demo" className="workspace-primary">
           <PlayCircle aria-hidden="true" className="size-4" /> Open AR Practice
         </Link>
+        </div>
+        <div className="setroom-rig-art" aria-hidden="true">
+          <div className="setroom-rig-controls"><span /><span /><span /><b>GS / 01</b></div>
+          <div className="setroom-rig-speaker"><AudioLines className="size-12" /></div>
+        </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-2 max-md:grid-cols-2 max-md:gap-2">
-        <Link href="/dashboard/rehearse/stage" className="workspace-panel flex min-h-16 items-center gap-3 border-violet-400/30 bg-linear-to-br from-[#241c38] to-[#171624] text-sm font-semibold transition-colors hover:border-violet-400/60 max-md:min-h-11 max-md:gap-2 max-md:text-xs">
-          <ListMusic aria-hidden="true" className="size-5 shrink-0 text-violet-200" />
+      <div className="grid gap-3 min-[28rem]:grid-cols-2">
+        <Link href="/dashboard/rehearse/stage" className="setroom-rig-link workspace-panel flex items-center gap-3 text-sm font-semibold">
+          <ListMusic aria-hidden="true" className="size-5 shrink-0 text-brand-200" />
           Open Stage View
-          <ArrowRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-violet-200" />
+          <ArrowRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-brand-200" />
         </Link>
-        <Link href="/dashboard/repertoire" className="workspace-panel flex items-center gap-3 text-sm font-semibold hover:border-violet-400/45 max-md:gap-2 max-md:text-xs">
-          <Music2 aria-hidden="true" className="size-5 shrink-0 text-violet-200" /> Open Repertoire
+        <Link href="/dashboard/repertoire" className="setroom-rig-link workspace-panel flex items-center gap-3 text-sm font-semibold">
+          <Music2 aria-hidden="true" className="size-5 shrink-0 text-brand-200" /> Open Repertoire
         </Link>
       </div>
 
-      <section aria-labelledby="tuner-title" className="workspace-panel relative isolate overflow-hidden border-violet-400/30 bg-linear-to-br from-[#211b34] via-[#171624] to-[#101923]">
-        <div aria-hidden="true" className="pointer-events-none absolute -top-36 right-0 -z-10 size-80 rounded-full bg-violet-500/20 blur-3xl" />
+      <section aria-labelledby="tuner-title" className="setroom-tuner workspace-panel relative isolate overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-36 right-0 -z-10 size-80 rounded-full bg-brand-500/20 blur-3xl" />
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between max-md:flex-col! max-md:items-stretch! max-md:gap-2">
           <div className="flex items-center gap-4 sm:gap-5 max-md:gap-2!">
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-violet-300/25 bg-violet-400/15 text-violet-200 shadow-lg shadow-violet-950/40 sm:size-16 max-md:size-10!">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-brand-300/25 bg-brand-400/15 text-brand-200 shadow-lg shadow-brand-950/40 sm:size-16 max-md:size-10!">
               <AudioLines aria-hidden="true" className="size-7" />
             </span>
             <div>

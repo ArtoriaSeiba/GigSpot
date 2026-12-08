@@ -46,7 +46,7 @@ export function GoogleContinue({ destination, disabled = false }: {
       {pending && <span role="status" className="sr-only">Opening Google…</span>}
       {!pending && failed && <AuthMessage>Could not start Google sign-in. Try again.</AuthMessage>}
       <button type="button" disabled={pending || disabled} onClick={() => void openGoogle(true)}
-        className="min-h-8 text-xs font-medium text-violet-200 hover:underline disabled:opacity-50"
+        className="min-h-8 text-xs font-medium text-brand-200 hover:underline disabled:opacity-50"
       >Use Another Google Account</button>
     </div>
   );

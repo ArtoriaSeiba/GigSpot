@@ -22,7 +22,7 @@ export function ChartPreview({ chart, from, to }: { chart: string; from?: string
 
 export function ChartText({ text }: { text: string }) {
   return text.split(/(\[[^\]\n]+\])/).map((part, index) => part.startsWith("[") && part.endsWith("]")
-    ? <strong key={index} className="font-semibold text-violet-200">{part}</strong>
+    ? <strong key={index} className="font-semibold text-brand-200">{part}</strong>
     : part);
 }
 
@@ -60,7 +60,7 @@ export function SongRehearsalDetails({ song }: { song: SongRehearsal }) {
           <h3 className="text-sm font-semibold">Chord Chart</h3>
           {Boolean(song.capo) && (
             <details className="space-y-2">
-              <summary className="cursor-pointer text-sm text-violet-200">Show Guitar Shapes With Capo {song.capo}</summary>
+              <summary className="cursor-pointer text-sm text-brand-200">Show Guitar Shapes With Capo {song.capo}</summary>
               {writtenKey && <p className="text-xs text-zinc-400">{writtenKey} shapes{preview?.status === "ready" && key ? ` sound in ${key.value}` : chartSoundingKey ? ` sound in ${chartSoundingKey}` : ""} with this capo.</p>}
               <ChartPreview chart={song.chordChart} from={song.chartKey} to={writtenKey} />
             </details>

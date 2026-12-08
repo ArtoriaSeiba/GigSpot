@@ -77,7 +77,7 @@ function SectionTiming({ section, saved, onSave }: { section: Section; saved?: B
       </>}
       <button type="button" className="workspace-secondary" disabled={!timing} onClick={switchEditor}>{advanced ? "Hold For" : "Advanced Starts"}</button>
     </div>
-    {timing && <p className="text-sm text-violet-200">Section Length · {Math.floor(timing.length / beats)} bars{timing.length % beats > 0 && ` + ${timing.length % beats} beats`}</p>}
+    {timing && <p className="text-sm text-brand-200">Section Length · {Math.floor(timing.length / beats)} bars{timing.length % beats > 0 && ` + ${timing.length % beats} beats`}</p>}
     <div className="max-h-64 space-y-1 overflow-y-auto">
       {section.chords.map(({ symbol }, index) => {
         const id = section.start + index + 1;
@@ -89,7 +89,7 @@ function SectionTiming({ section, saved, onSave }: { section: Section; saved?: B
             <div className="min-w-0">
               <p className="break-words font-medium">{id}. {symbol}</p>
               {!merged && start !== undefined && <p className="text-xs text-zinc-300">Bar {Math.floor(start / beats) + 1} · Beat {start % beats + 1}</p>}
-              {mergeable[index] && <button type="button" className="mt-1 text-xs text-violet-200 hover:underline" onClick={() => {
+              {mergeable[index] && <button type="button" className="mt-1 text-xs text-brand-200 hover:underline" onClick={() => {
                 if (merged) { setHold(index, beats); return; }
                 setHolds((current) => {
                   const next = [...current];

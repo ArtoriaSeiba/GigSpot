@@ -51,7 +51,7 @@ export function SongTimingDialog({ song, chart, playingChart, section, practiceS
   }
 
   return <WorkspaceDialog title="Song Timing" busy={busy} wide onDismiss={onDismiss}>
-    <p className="mb-4 wrap-break-word text-sm font-medium text-violet-200">{song.title}</p>
+    <p className="mb-4 wrap-break-word text-sm font-medium text-brand-200">{song.title}</p>
     <details open={showPracticeSettings || undefined} className="mb-5 rounded-xl border border-white/10 bg-black/10">
       <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold">Practice Settings</summary>
       <fieldset disabled={busy} className="px-3 pb-3 pt-1">{practiceSettings}</fieldset>
@@ -186,7 +186,7 @@ function SongTimingEditor({ chart, playingChart, initialSection, saved, busy, er
                 <div className="min-w-0">
                   <p className="break-words font-medium">{id}. {usePlayingSymbols ? playingSections[sectionIndex].chords[chordIndex].symbol : symbol}</p>
                   {hold > 0 && position !== undefined && <p className="text-xs text-zinc-400">Section Bar {Math.floor(position / beats) + 1} · Beat {position % beats + 1}</p>}
-                  {mergeable[chordIndex] && <button type="button" className="mt-1 text-xs text-violet-200 hover:underline" onClick={() => {
+                  {mergeable[chordIndex] && <button type="button" className="mt-1 text-xs text-brand-200 hover:underline" onClick={() => {
                     if (hold === 0) { setHold(beats); return; }
                     changeHolds(sectionIndex, (current) => {
                       const next = [...current];

@@ -3,18 +3,25 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Disc3, Search } from "lucide-react";
 import { ChartPreview } from "@/components/song-rehearsal-details";
-import { CHART_LIMIT, MAX_BPM, MIN_BPM, NOTES_LIMIT, formatRecordingDuration, shiftSongKey, type AudioDraft, type RecordingMatch, type SongRehearsal } from "@/lib/song-rehearsal";
+import { CHART_LIMIT, MAX_BPM, MIN_BPM, NOTES_LIMIT, formatRecordingDuration, shiftSongKey, type RecordingMatch, type SongRehearsal } from "@/lib/song-rehearsal";
 import { workspaceErrorMessage, workspaceRequest } from "@/lib/workspace-requests";
-import { AudioAnalysis } from "./audio-analysis";
 import { ChartLinkImport } from "./chart-link-import";
 import type { ImportedChordChart } from "@/lib/jam-jam-chart";
 
 export type RepertoireSong = SongRehearsal & { id: string; artist: string | null };
 
-type RecordingServices = { keyTempo: boolean; freqBlog?: boolean; getSongBpm?: boolean; jamJam?: boolean; browserOnnx?: boolean; audio: boolean };
+type RecordingServices = { keyTempo: boolean; freqBlog?: boolean; getSongBpm?: boolean; jamJam?: boolean };
 
 const fields = ["title", "artist", "originalKey", "originalTempo", "key", "tempo", "chartKey", "chordChart", "rehearsalNotes", "tuning", "capo", "recordingAlbum", "recordingYear", "recordingDuration"] as const;
 type Field = typeof fields[number];
+type KeyField = "originalKey" | "key" | "chartKey";
+
+const keyRoots = ["C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"];
+const keyGroups = [
+  { label: "Major keys", options: keyRoots.map((root) => ({ value: root, label: `${root} major` })) },
+  { label: "Minor keys", options: keyRoots.map((root) => ({ value: `${root}m`, label: `${root} minor` })) },
+];
+const keySuggestions = keyGroups.flatMap(({ options }) => options);
 export type SongDraft = Record<Field, string>;
 
 function initialDraft(song: RepertoireSong | null): SongDraft {
@@ -42,17 +49,17 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
   const [enrichment, setEnrichment] = useState<{ busy: boolean; message: string; retry?: RecordingMatch }>({ busy: false, message: "" });
   const [chartStatus, setChartStatus] = useState("");
   const [useRecordingKeyForChart, setUseRecordingKeyForChart] = useState(!song?.chordChart);
-  const [audioApplied, setAudioApplied] = useState("");
   const detailsRequest = useRef<AbortController>(null);
-  const chartSection = useRef<HTMLHeadingElement>(null);
+  const chartSection = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     if (!focusChart) return;
     const frame = requestAnimationFrame(() => {
-      const heading = chartSection.current;
-      const details = heading?.closest("details");
-      if (details) details.open = true;
-      heading?.scrollIntoView({ block: "start" });
+      const details = chartSection.current;
+      if (details) {
+        details.open = true;
+        details.scrollIntoView({ block: "start" });
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [focusChart]);
@@ -61,7 +68,7 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
     const controller = new AbortController();
     void workspaceRequest<RecordingServices>("/api/songs/lookup", "Could not check recording services.", { signal: controller.signal })
       .then(setServices)
-      .catch(() => { if (!controller.signal.aborted) setServices({ keyTempo: false, audio: false }); });
+      .catch(() => { if (!controller.signal.aborted) setServices({ keyTempo: false }); });
     return () => {
       controller.abort();
       detailsRequest.current?.abort();
@@ -123,7 +130,7 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
       return;
     }
     if (services?.keyTempo === false) {
-      setEnrichment({ busy: false, message: "Automatic key and BPM lookup is unavailable. You can enter these under Arrangement, Chart & Notes." });
+      setEnrichment({ busy: false, message: "Automatic key and BPM lookup is unavailable. You can enter these under Arrangement & Notes." });
       return;
     }
     await enrichRecording(recording);
@@ -186,22 +193,6 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
     setMode("search");
   }
 
-  function applyAudio(result: AudioDraft) {
-    if (result.chart) {
-      setUseRecordingKeyForChart(false);
-      setChartStatus("");
-    }
-    setDraft((current) => ({
-      ...current,
-      originalKey: result.key || current.originalKey,
-      originalTempo: result.bpm?.toString() || current.originalTempo,
-      chordChart: result.chart || current.chordChart,
-      chartKey: result.chart ? result.key : current.chartKey,
-      capo: result.chart ? "" : current.capo,
-    }));
-    setAudioApplied("Analysis added to the form. Check the recording details and chart before saving.");
-  }
-
   function applyLinkedChart(result: ImportedChordChart) {
     setUseRecordingKeyForChart(false);
     setDraft((current) => ({
@@ -236,6 +227,34 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
     );
   }
 
+  function keyField(label: string, name: KeyField, emptyLabel: string) {
+    const inputId = `song-key-${name}`;
+    const listId = `${inputId}-suggestions`;
+    return (
+      <div className="grid min-w-0 gap-1.5 text-sm font-medium">
+        <label htmlFor={inputId}>{label}</label>
+        <div className="flex items-center gap-1">
+          <input id={inputId} name={name} list={listId} maxLength={50} autoComplete="off"
+            placeholder={emptyLabel} value={draft[name]} onChange={(event) => update(name, event.target.value)}
+            className="workspace-input min-w-0 flex-1" />
+          <button type="button" aria-label={`Show ${label.toLowerCase()} suggestions`} className="workspace-icon-button"
+            onClick={(event) => {
+              const input = event.currentTarget.previousElementSibling;
+              if (!(input instanceof HTMLInputElement)) return;
+              input.focus();
+              try { input.showPicker?.(); } catch { /* Typing still opens native suggestions. */ }
+            }}>
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+        <datalist id={listId}>
+          {keySuggestions.map((option) => <option key={option.value} value={option.value} label={option.label} />)}
+        </datalist>
+      </div>
+    );
+  }
+
+
   function numberField(label: string, name: Field, min: number, max: number, placeholder?: string) {
     const saved = name === "tempo" || name === "originalTempo" ? song?.[name] : null;
     const unchanged = typeof saved === "number" && draft[name] === String(saved);
@@ -252,10 +271,10 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
       if (event.target instanceof HTMLElement) event.target.closest("details")?.setAttribute("open", "");
     }} className="space-y-4">
       <fieldset disabled={busy} className="min-w-0 space-y-4 max-md:space-y-3">
-        <section className="space-y-3 rounded-2xl border border-white/10 p-4 max-md:p-3">
+        <section className="dialog-section space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">{mode === "selected" ? "Selected Recording" : mode === "manual" ? "Song Details" : "Find A Recording"}</h3>
-            <button type="button" className="rounded px-1 py-1 text-sm font-medium text-violet-200 hover:underline" onClick={mode === "search" ? enterManually : changeRecording}>
+            <button type="button" className="rounded px-1 py-1 text-sm font-medium text-brand-200 hover:underline" onClick={mode === "search" ? enterManually : changeRecording}>
               {mode === "search" ? "Add Manually" : mode === "manual" ? "Search Catalog" : "Change Recording"}
             </button>
           </div>
@@ -289,8 +308,8 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
                 <ul className="max-h-60 divide-y divide-white/10 overflow-auto rounded-xl border border-white/10 max-md:max-h-none max-md:overflow-visible">
                   {search.matches?.map((match) => (
                     <li key={match.id}>
-                      <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-3 px-3 py-2 text-left hover:bg-violet-400/10 focus-visible:bg-violet-400/10" onClick={() => void applyRecording(match)}>
-                        <Disc3 aria-hidden="true" className="size-5 shrink-0 text-violet-200" />
+                      <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-3 px-3 py-2 text-left hover:bg-brand-400/10 focus-visible:bg-brand-400/10" onClick={() => void applyRecording(match)}>
+                        <Disc3 aria-hidden="true" className="size-5 shrink-0 text-brand-200" />
                         <span className="min-w-0 space-y-1">
                           <span className="block wrap-break-word text-sm font-semibold">{match.title} <span className="font-normal text-zinc-300">· {match.artist}</span></span>
                           <span className="block wrap-break-word text-xs text-zinc-400">{[match.album, match.year, formatRecordingDuration(match.duration)].filter(Boolean).join(" · ")}</span>
@@ -311,14 +330,14 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
           )}
           {mode === "selected" && (
             <>
-              <div className="flex items-start gap-3 rounded-xl border border-violet-300/15 bg-violet-400/8 p-3">
-                <Disc3 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-violet-200" />
+              <div className="flex items-start gap-3 rounded-xl border border-brand-300/15 bg-brand-400/8 p-3">
+                <Disc3 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand-200" />
                 <div className="min-w-0 space-y-1">
                   <p className="wrap-break-word font-semibold">{draft.title}</p>
                   <p className="wrap-break-word text-sm text-zinc-300">{draft.artist}</p>
                   {recordingInfo && <p className="wrap-break-word text-xs text-zinc-400">{recordingInfo}</p>}
                   {!enrichment.busy && (
-                    <p className="wrap-break-word text-sm text-violet-100">Original Key {draft.originalKey || "Unknown"} · {draft.originalTempo ? `${draft.originalTempo} BPM` : "BPM Unknown"}</p>
+                    <p className="wrap-break-word text-sm text-brand-100">Original Key {draft.originalKey || "Unknown"} · {draft.originalTempo ? `${draft.originalTempo} BPM` : "BPM Unknown"}</p>
                   )}
                 </div>
               </div>
@@ -331,26 +350,24 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
           {services?.keyTempo && (
             <p className="flex flex-wrap gap-3 text-xs text-zinc-400">
               <span>Key &amp; BPM Sources</span>
-              {services.freqBlog && <a href="https://freqblog.com/" target="_blank" rel="noreferrer" className="text-violet-200 underline underline-offset-2">FreqBlog</a>}
-              {services.getSongBpm && <a href="https://getsongbpm.com/" target="_blank" rel="noreferrer" className="text-violet-200 underline underline-offset-2">GetSongBPM</a>}
+              {services.freqBlog && <a href="https://freqblog.com/" target="_blank" rel="noreferrer" className="text-brand-200 underline underline-offset-2">FreqBlog</a>}
+              {services.getSongBpm && <a href="https://getsongbpm.com/" target="_blank" rel="noreferrer" className="text-brand-200 underline underline-offset-2">GetSongBPM</a>}
             </p>
           )}
         </section>
 
-        <details className="group rounded-2xl border border-white/10 p-4">
+        <details className="dialog-section group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded font-semibold">
-            Arrangement, Chart & Notes <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+            Arrangement & Notes <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="mt-4 space-y-4 border-t border-white/10 pt-4">
-          {services?.audio && mode !== "search" && <AudioAnalysis onApply={applyAudio} />}
-          {audioApplied && <p role="status" className="text-sm text-violet-200">{audioApplied}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
-            {textField("Original Key", "originalKey", 50, "e.g. F#m")}
+            {keyField("Original Key", "originalKey", "Not set")}
             {numberField("Original Tempo (BPM)", "originalTempo", MIN_BPM, MAX_BPM)}
           </div>
           <p className="text-sm text-zinc-400">Leave band key and tempo blank to use the original values. Changing the key shifts the chord preview. Tempo is independent.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {textField("Band Key", "key", 50, draft.originalKey || soundingKey || "e.g. Gm")}
+            {keyField("Band Key", "key", bandKey && !draft.key ? `Auto (${bandKey})` : "Auto")}
             {numberField("Band Tempo (BPM)", "tempo", MIN_BPM, MAX_BPM, draft.originalTempo)}
             {textField("Tuning", "tuning", 100, "e.g. Drop D")}
           </div>
@@ -360,36 +377,41 @@ export function SongEditor({ song, focusChart = false, busy, error, onSave, onCa
           </label>
           </div>
 
-        <section className="mt-4 space-y-3 border-t border-white/10 pt-4">
-          <h3 ref={chartSection} className="font-semibold">Chord Chart</h3>
-          <ChartLinkImport originalKey={draft.originalKey} hasChart={Boolean(draft.chordChart.trim())} browserOnnx={Boolean(services?.browserOnnx)} onApply={applyLinkedChart} />
-          <p className="text-sm text-zinc-400">Import from a link or paste a chart. Use square brackets for chords in lyrics, or write chords on their own line.</p>
-          {chartStatus && <p role="status" className="text-sm text-violet-200">{chartStatus}</p>}
-          <div className="grid max-w-lg grid-cols-2 gap-3">
-            {textField("Chord Shape Key", "chartKey", 50, chartKey || "e.g. C")}
-            {numberField("Chart Capo Fret", "capo", 0, 24, "0")}
-          </div>
-          <p className="text-xs text-zinc-400">Enter the key of the chord shapes in Chart Text. C shapes with capo 5 sound in F. {soundingKey && <strong className="text-zinc-200">This chart sounds in {soundingKey}.</strong>}</p>
-          {shapesFromOriginal && !chartKey && (
-            <button type="button" className="workspace-secondary" onClick={() => update("chartKey", shapesFromOriginal)}>
-              Use {shapesFromOriginal} Shapes For Original Key
-            </button>
-          )}
-          <label className="grid gap-1.5 text-sm font-medium">
-            Chart Text
-            <textarea name="chordChart" rows={5} maxLength={CHART_LIMIT} value={draft.chordChart} onChange={(event) => update("chordChart", event.target.value)} placeholder="Verse: C  G/B  Am  F" spellCheck={false} className="workspace-input min-h-28 resize-y font-mono" />
-          </label>
-          {draft.chordChart.trim() && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-semibold">Band Preview (Concert Pitch)</h4>
-              <ChartPreview chart={draft.chordChart} from={chartKey} to={bandKey} />
+        </details>
+
+        <details ref={chartSection} className="dialog-section group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded font-semibold">
+            Chord Chart <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
+            <ChartLinkImport hasChart={Boolean(draft.chordChart.trim())} onApply={applyLinkedChart} />
+            <p className="text-sm text-zinc-400">Import from a link or paste a chart. Use square brackets for chords in lyrics, or write chords on their own line.</p>
+            {chartStatus && <p role="status" className="text-sm text-brand-200">{chartStatus}</p>}
+            <div className="grid max-w-lg min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              {keyField("Chord Shape Key", "chartKey", chartKey && !draft.chartKey ? `Auto (${chartKey})` : "Not set")}
+              {numberField("Chart Capo Fret", "capo", 0, 24, "0")}
             </div>
-          )}
-        </section>
+            <p className="text-xs text-zinc-400">Enter the key of the chord shapes in Chart Text. C shapes with capo 5 sound in F. {soundingKey && <strong className="text-zinc-200">This chart sounds in {soundingKey}.</strong>}</p>
+            {shapesFromOriginal && !chartKey && (
+              <button type="button" className="workspace-secondary" onClick={() => update("chartKey", shapesFromOriginal)}>
+                Use {shapesFromOriginal} Shapes For Original Key
+              </button>
+            )}
+            <label className="grid gap-1.5 text-sm font-medium">
+              Chart Text
+              <textarea name="chordChart" rows={5} maxLength={CHART_LIMIT} value={draft.chordChart} onChange={(event) => update("chordChart", event.target.value)} placeholder="Verse: C  G/B  Am  F" spellCheck={false} className="workspace-input min-h-28 resize-y font-mono" />
+            </label>
+            {draft.chordChart.trim() && (
+              <div className="space-y-2">
+                <h4 className="text-sm font-semibold">Band Preview (Concert Pitch)</h4>
+                <ChartPreview chart={draft.chordChart} from={chartKey} to={bandKey} />
+              </div>
+            )}
+          </div>
         </details>
       </fieldset>
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
+      <div className="dialog-actions">
         <button type="button" className="workspace-secondary" disabled={busy} onClick={onCancel}>Cancel</button>
         <button type="submit" className="workspace-primary" disabled={busy || enrichment.busy || mode === "search"}>{busy ? "Saving…" : "Save Song"}</button>
       </div>

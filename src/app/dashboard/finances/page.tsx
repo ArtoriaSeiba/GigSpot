@@ -1,7 +1,8 @@
 "use client";
+import { WorkspaceDialog, useWorkspaceConfirm } from "@/components/workspace-dialog";
 
 import { useState, useEffect } from "react";
-import { Loader2, Plus, X, ArrowUpRight, ArrowDownRight, Wallet, Edit2, Trash2, DollarSign } from "lucide-react";
+import { Loader2, Plus, ArrowUpRight, ArrowDownRight, Wallet, Edit2, Trash2, DollarSign } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -63,6 +64,7 @@ function TransactionDateFilter({ range, onApply, dismiss }: {
 }
 
 export default function FinancesPage() {
+  const { ask, confirmation } = useWorkspaceConfirm();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -136,7 +138,7 @@ export default function FinancesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this transaction?")) return;
+    if (!(await ask({ title: "Delete this transaction?", action: "Delete Transaction", danger: true }))) return;
     try {
       const res = await fetch("/api/finances", {
         method: "DELETE",
@@ -164,7 +166,7 @@ export default function FinancesPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto space-y-8 animate-pulse relative">
+      <div className="space-y-8 animate-pulse relative">
         <header className="flex flex-col lg:flex-row lg:items-center justify-between items-start gap-4">
           <div className="space-y-2">
             <div className="h-8 w-32 bg-zinc-800/50 rounded-lg"></div>
@@ -173,7 +175,7 @@ export default function FinancesPage() {
           <div className="h-10 w-full lg:w-40 bg-zinc-800/50 rounded-xl"></div>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-md:grid-cols-2 max-md:gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 min-[25rem]:grid-cols-2 md:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="glass-card p-6 rounded-3xl border border-zinc-800/50 bg-zinc-900/20 max-md:p-3 max-md:last:col-span-2">
               <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
@@ -207,10 +209,10 @@ export default function FinancesPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-fade-in relative max-md:space-y-3">
-      <header className="workspace-header">
+    <div className="space-y-6 animate-fade-in relative max-md:space-y-3">
+      <header className="workspace-header workspace-header-inline-mobile">
         <div>
-          <h1>Finances</h1>
+          <span className="showprint-label">Settlement</span><h1>Finances</h1>
           <p>Track payouts, expenses, and manage the band fund.</p>
         </div>
         {bandRole === "ADMIN" && (
@@ -242,8 +244,8 @@ export default function FinancesPage() {
             {(dismiss) => <TransactionDateFilter range={range} onApply={setRange} dismiss={dismiss} />}
           </WorkspaceFilter>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-md:grid-cols-2 max-md:gap-2">
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group max-md:p-3 max-md:last:col-span-2">
+        <div className="setroom-settlement grid min-w-0">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="setroom-total min-w-0 p-5 max-md:p-3">
             <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
               <h3 className="text-sm font-medium text-zinc-400 max-md:text-xs">Total Income</h3>
               <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
@@ -253,7 +255,7 @@ export default function FinancesPage() {
             <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">${totalIncome.toFixed(2)}</p>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group max-md:p-3 max-md:last:col-span-2">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="setroom-total min-w-0 p-5 max-md:p-3">
             <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
               <h3 className="text-sm font-medium text-zinc-400 max-md:text-xs">Total Expenses</h3>
               <div className="w-8 h-8 rounded-full bg-red-500/10 flex items-center justify-center">
@@ -263,11 +265,11 @@ export default function FinancesPage() {
             <p className="text-3xl font-extrabold text-white max-md:wrap-anywhere max-md:text-xl">${totalExpenses.toFixed(2)}</p>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="glass-card p-6 rounded-3xl relative overflow-hidden group max-md:p-3 max-md:last:col-span-2">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="setroom-total min-w-0 p-5 max-md:p-3">
             <div className="flex items-center justify-between mb-4 max-md:mb-2 max-md:gap-1">
               <h3 className="text-sm font-medium text-zinc-400 max-md:text-xs">Net Balance</h3>
-              <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center">
-                <Wallet className="w-4 h-4 text-indigo-500" />
+              <div className="w-8 h-8 rounded-full bg-brand-500/10 flex items-center justify-center">
+                <Wallet className="w-4 h-4 text-brand-500" />
               </div>
             </div>
             <p className={`text-3xl font-extrabold max-md:wrap-anywhere max-md:text-xl ${netBalance >= 0 ? "text-emerald-400" : "text-red-400"}`}>
@@ -276,9 +278,9 @@ export default function FinancesPage() {
           </motion.div>
         </div>
 
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="glass-card rounded-3xl p-6 max-md:p-3">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="setroom-ledger glass-card rounded-2xl p-6 max-md:p-3">
           <h2 className="text-xl font-bold text-white mb-6 max-md:mb-2 max-md:text-lg">Transactions</h2>
-          <div className="workspace-nav space-y-3 max-h-[500px] overflow-y-auto max-md:max-h-80 max-md:overflow-y-auto max-md:space-y-2" role="region" aria-label="Transactions" tabIndex={0}>
+          <div className="setroom-ledger-list" role="region" aria-label="Transactions" tabIndex={0}>
             {visibleTransactions.length === 0 ? (
               <div className="text-center py-12">
                 <DollarSign className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
@@ -293,7 +295,7 @@ export default function FinancesPage() {
                     <motion.div
                       initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.035 * Math.min(i, 5) }}
                       key={tx.id}
-                      className="flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl bg-black/20 hover:bg-black/40 transition-colors border border-zinc-800 group gap-4 max-md:gap-1 max-md:p-3"
+                      className="setroom-ledger-row flex flex-col justify-between gap-2 py-3 md:flex-row md:items-center md:gap-4"
                     >
                       <div className="flex items-start md:items-center gap-4 flex-1 min-w-0">
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 mt-1 md:mt-0 ${tx.type === 'INCOME' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
@@ -301,16 +303,16 @@ export default function FinancesPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           {payment ? (
-                            <Link href={`/dashboard/gigs/${encodeURIComponent(payment.gigId)}`} className="break-words font-medium text-violet-200 hover:underline">{title}</Link>
+                            <Link href={`/dashboard/gigs/${encodeURIComponent(payment.gigId)}`} className="break-words font-medium text-brand-200 hover:underline">{title}</Link>
                           ) : <p className="break-words font-medium text-zinc-200">{title}</p>}
                           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                            {payment && <span className="rounded-md bg-violet-400/15 px-2 py-0.5 font-medium text-violet-200">Gig Payment</span>}
+                            {payment && <span className="rounded-md bg-brand-400/15 px-2 py-0.5 font-medium text-brand-200">Gig Payment</span>}
                             <time dateTime={tx.date}>{new Date(tx.date).toLocaleDateString(undefined, { dateStyle: "medium" })}</time>
                           </p>
                         </div>
                       </div>
                       <div className="flex items-center justify-between md:justify-end shrink-0 w-full md:w-auto pl-14 md:pl-0 mt-3 md:mt-0 max-md:mt-0 max-md:pl-0">
-                        <p className={`font-bold ${tx.type === 'INCOME' ? 'text-emerald-400' : 'text-red-400'}`}>
+                        <p className={`setroom-ledger-amount min-w-0 wrap-anywhere font-bold ${tx.type === 'INCOME' ? 'text-emerald-400' : 'text-red-400'}`}>
                           {tx.type === 'INCOME' ? '+' : '-'}${tx.amount.toFixed(2)}
                         </p>
                         {bandRole === "ADMIN" && (
@@ -330,19 +332,9 @@ export default function FinancesPage() {
       </>}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="glass-card rounded-3xl w-full max-w-md p-6 border border-zinc-700/50 shadow-2xl relative max-md:max-h-[calc(100dvh-1.5rem)] max-md:overflow-y-auto max-md:p-3"
-          >
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-4 right-4 text-zinc-400 hover:text-white max-md:top-1 max-md:right-1 max-md:min-h-11 max-md:min-w-11 max-md:inline-grid max-md:place-items-center">
-              <X className="w-5 h-5" />
-            </button>
-            <h2 className="text-2xl font-bold text-white mb-6 max-md:mb-2 max-md:text-lg max-md:pr-11">{editingTx ? "Edit Transaction" : "Record Transaction"}</h2>
-
+        <WorkspaceDialog title={editingTx ? "Edit Transaction" : "Record Transaction"} busy={isSubmitting} onDismiss={() => setIsModalOpen(false)}>
             <form onSubmit={handleSubmit} className="space-y-4">
-              {editingPayment ? <p className="text-sm text-violet-200">Gig Payment · Income</p> : <div className="space-y-1.5">
+              {editingPayment ? <p className="text-sm text-brand-200">Gig Payment · Income</p> : <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-300 ml-1">Type</label>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setType('INCOME')} className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-colors ${type === 'INCOME' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'glass text-zinc-400'}`}>Income</button>
@@ -351,28 +343,28 @@ export default function FinancesPage() {
               </div>}
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 ml-1">Amount ($)</label>
-                <input type="number" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="0.00" />
+                <label htmlFor="finances-amount" className="text-xs font-medium text-zinc-300 ml-1">Amount ($)</label>
+                <input id="finances-amount" type="number" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="0.00" />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 ml-1">Description</label>
-                <input type="text" required value={description} onChange={(e) => setDescription(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="e.g. Gig payout - The Roxy" />
+                <label htmlFor="finances-description" className="text-xs font-medium text-zinc-300 ml-1">Description</label>
+                <input id="finances-description" type="text" required value={description} onChange={(e) => setDescription(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-sm outline-none max-md:min-w-0 max-md:min-h-11 max-md:max-w-full max-md:text-base" placeholder="e.g. Gig payout - The Roxy" />
               </div>
 
               {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}
-              <div className="pt-4 flex gap-3">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-3 rounded-xl font-medium text-sm text-zinc-300 glass hover:bg-white/5 transition-colors">
+              <div className="dialog-actions">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="workspace-secondary">
                   Cancel
                 </button>
-                <button type="submit" disabled={isSubmitting} className="flex-1 py-3 rounded-xl font-medium text-sm text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center justify-center gap-2">
+                <button type="submit" disabled={isSubmitting} className="workspace-primary">
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (editingTx ? "Update" : "Save")}
                 </button>
               </div>
             </form>
-          </motion.div>
-        </div>
+        </WorkspaceDialog>
       )}
+      {confirmation}
     </div>
   );
 }

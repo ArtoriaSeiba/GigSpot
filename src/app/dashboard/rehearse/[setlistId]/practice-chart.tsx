@@ -37,7 +37,7 @@ export const PracticeChart = memo(function PracticeChart({ chart, current, onSel
                 <button key={position} type="button" ref={part.chord === current ? target : null}
                   aria-current={part.chord === current ? "step" : undefined}
                   aria-label={`Jump To Chord ${part.chord + 1}: ${chart.chords[part.chord].symbol}`}
-                  className="m-0.5 inline-flex min-h-9 items-center rounded-md border border-violet-400/20 bg-violet-400/10 px-2 font-semibold text-violet-100 hover:bg-violet-400/25 aria-current:border-violet-200 aria-current:bg-violet-300 aria-current:text-[#191225]"
+                  className="m-0.5 inline-flex min-h-9 items-center rounded-md border border-brand-400/20 bg-brand-400/10 px-2 font-semibold text-brand-100 hover:bg-brand-400/25 aria-current:border-brand-200 aria-current:bg-brand-300 aria-current:text-[#241911]"
                   onClick={() => onSelect(part.chord)}>{chart.chords[part.chord].symbol}</button>
               ))}
             </div>
