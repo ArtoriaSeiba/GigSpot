@@ -656,3 +656,25 @@
 @media (max-height: 500px) and (orientation: landscape) {
   .console:not([data-rehearsal-screen="inline"]) .sectionProgress { padding-top: .35rem; gap: .5rem; }
 }
+
+/* Touch-only focus mode: keep the upcoming chord visible without revealing playback controls. */
+@media (pointer: coarse) {
+  .focusDock { inset-inline-start: max(.65rem, env(safe-area-inset-left)); max-width: none; justify-content: flex-end; border: 0; padding: 0; background: transparent; gap: .4rem; }
+  .focusChord { margin-inline-end: auto; display: flex; align-items: center; gap: .65rem; padding: .4rem .65rem; border: 1px solid var(--gig-stroke); border-radius: .8rem; background: rgb(16 15 19 / 92%); overflow: visible; white-space: normal; }
+  .focusChord > div { min-width: 0; display: grid; gap: .1rem; }
+  .focusChord > div + div { padding-inline-start: .65rem; border-inline-start: 1px solid var(--gig-stroke); color: #f4f4f5; }
+  .focusChord span { font-size: .65rem; font-weight: 600; color: #d4d4d8; }
+  .focusChord strong { font-size: 1rem; line-height: 1.1; overflow-wrap: anywhere; }
+  .focusDock button { flex-shrink: 0; background: rgb(32 29 36 / 96%); }
+}
+@media (pointer: coarse) and (max-width: 30rem) {
+  .focusControlsLabel { display: none; }
+  .focusChord { gap: .4rem; padding-inline: .5rem; }
+  .focusChord > div + div { padding-inline-start: .4rem; }
+}
+/* Preserve the original desktop focus dock presentation. */
+@media (pointer: fine) {
+  .focusChord > div:first-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .focusChord > div + div { display: none; }
+  .focusChord strong { font: inherit; }
+}

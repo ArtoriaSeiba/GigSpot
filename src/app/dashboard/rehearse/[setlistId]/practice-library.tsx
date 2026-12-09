@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, ListMusic, Search, X } from "lucide-react";
+import { ChevronRight, ListMusic, Music2, Search, X } from "lucide-react";
 import styles from "./ar-practice.module.css";
 import { CHORDS, chordVariations, normalizePracticeChord, type ChordInfo } from "@/lib/practice-chords";
 import { matchesSongSearch } from "@/lib/workspace-requests";
@@ -163,11 +163,11 @@ export function PracticeSongPicker({ songs, error, onRetry, onSelect }: {
     {!songs && <p role="status" className="text-sm text-zinc-300">{error ? "Could not load the repertoire." : "Loading Repertoire…"}</p>}
     {error && <button type="button" className="workspace-secondary" onClick={onRetry}>Try again</button>}
     {results?.length === 0 && <p className="text-sm text-zinc-400">No matching songs.</p>}
-    <ul className="max-h-[50dvh] divide-y divide-white/10 overflow-auto">
+    <ul className="max-h-[50dvh] divide-y divide-white/10 overflow-auto ar-song-picker-list">
       {results?.map((song) => <li key={song.id}>
-        <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-2 text-left hover:bg-brand-400/10" onClick={() => onSelect(song)}>
-          <span><strong className="block">{song.title}</strong><small className="text-zinc-400">{song.artist}</small></span>
-          {!song.chordChart?.trim() && <small className="text-zinc-400">No Chart</small>}
+        <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-2 text-left hover:bg-brand-400/10 ar-song-picker-row" onClick={() => onSelect(song)}>
+          <span className="ar-song-picker-icon hidden" aria-hidden="true"><Music2 className="size-4" /></span><span className="ar-song-picker-info"><strong className="block">{song.title}</strong><small className="text-zinc-400">{song.artist}</small></span>
+          {song.chordChart?.trim() ? <small className="ar-song-picker-status ar-song-picker-ready hidden">Chart ready</small> : <small className="text-zinc-400 ar-song-picker-status">No Chart</small>}
         </button>
       </li>)}
     </ul>

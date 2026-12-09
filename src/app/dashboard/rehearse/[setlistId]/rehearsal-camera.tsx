@@ -1394,8 +1394,9 @@ export function RehearsalCamera({ songs, setlist }: {
         <div className="min-w-0">
           <p className={styles.kicker}>GigSpot / Rehearsal Studio</p>
           <h1>{song?.title ?? "AR Practice"}</h1>
-          {setlist && !chosenSong && !freeMode && <p>{setlist.gigTitle} · {setlist.name} · Song {songIndex + 1} of {songs.length}</p>}
-          {song && <p>{[song.artist, arrangement?.key && `${arrangement.key.label} ${arrangement.key.value}`, (song.tempo ?? song.originalTempo) && `${song.tempo ?? song.originalTempo} BPM`].filter(Boolean).join(" · ") || "Song Rehearsal"}</p>}
+          {setlist && !chosenSong && !freeMode && <p className="ar-rehearsal-set-context">{setlist.gigTitle} · {setlist.name} · Song {songIndex + 1} of {songs.length}</p>}
+          {song && <p className="ar-rehearsal-desktop-meta">{[song.artist, arrangement?.key && `${arrangement.key.label} ${arrangement.key.value}`, (song.tempo ?? song.originalTempo) && `${song.tempo ?? song.originalTempo} BPM`].filter(Boolean).join(" · ") || "Song Rehearsal"}</p>}
+          {song && <div className="ar-rehearsal-mobile-meta hidden"><span>{song.artist || "Song rehearsal"}</span><div>{arrangement?.key && <span>{arrangement.key.label} <b>{arrangement.key.value}</b></span>}{(song.tempo ?? song.originalTempo) ? <span><b>{song.tempo ?? song.originalTempo}</b> BPM</span> : null}</div></div>}
         </div>
         {setlist && !chosenSong && !freeMode && songs.length > 1 && (
           <label className="block w-full space-y-1 text-sm sm:w-64">
@@ -1538,12 +1539,15 @@ export function RehearsalCamera({ songs, setlist }: {
             )}
           {controlsHidden && (
             <div className={styles.focusDock} data-practice-quick-controls>
-              {step && <span className={styles.focusChord}><span className="sr-only">Current chord: </span>{currentChordKey}</span>}
-              <button type="button" className="workspace-secondary" onClick={(event) => {
+              {step && <div className={styles.focusChord} aria-label="Chord preview">
+                <div><span>Current</span><strong>{currentChordKey}</strong></div>
+                {(song || queueMode) && <div><span>Next</span><strong>{upcomingChords.length ? progression[upcomingChords[0]].symbol : "—"}</strong></div>}
+              </div>}
+              <button type="button" aria-label="Show controls" className="workspace-secondary" onClick={(event) => {
                 revealControls();
                 if (event.detail === 0) window.requestAnimationFrame(() => practiceRef.current?.querySelector<HTMLButtonElement>('[aria-label="Practice Tools"] button')?.focus());
               }}>
-                <SlidersHorizontal size={16} aria-hidden="true" /> Show controls
+                <SlidersHorizontal size={16} aria-hidden="true" /> <span className={styles.focusControlsLabel}>Show controls</span>
               </button>
               <button type="button" className="workspace-secondary" aria-label="Exit full screen" onClick={() => void toggleScreen()}>
                 <Minimize size={18} aria-hidden="true" />

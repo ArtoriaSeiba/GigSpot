@@ -48,7 +48,7 @@ function SetlistRow({ item, index, canEdit, busy, allowRemove, first, last, onMo
       dragControls={dragControls}
       className="workspace-row relative flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border p-2"
     >
-      <span aria-hidden="true" className="w-6 shrink-0 text-center text-xs tabular-nums text-zinc-400">{index + 1}</span>
+      <span aria-hidden="true" className="w-6 shrink-0 text-center text-xs tabular-nums text-zinc-400"><span className="hidden md:inline">{index + 1}</span><span className="md:hidden">{String(index + 1).padStart(2, "0")}</span></span>
       {canEdit && (
         <span
           aria-hidden="true"
@@ -92,6 +92,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
   const [state, setState] = useState<SetlistState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
+  const [mobilePanel, setMobilePanel] = useState<"setlist" | "repertoire">("setlist");
   const [viewing, setViewing] = useState<Song>();
   const [draft, setDraft] = useState<SetlistSong[] | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -256,13 +257,17 @@ function GigSetlist({ gigId }: { gigId: string }) {
       </header>
 
       <div className={`grid items-stretch gap-4 ${isAdmin ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
-        <section className="workspace-panel space-y-4" aria-labelledby="setlist-title">
+        {isAdmin && <div className="gig-mobile-tabs" aria-label="Gig setlist panels">
+          <button type="button" aria-pressed={mobilePanel === "setlist"} aria-controls="gig-setlist-panel" onClick={() => setMobilePanel("setlist")}><ListMusic aria-hidden="true" size={16} /> Setlist <span>{songs.length}</span></button>
+          <button type="button" aria-pressed={mobilePanel === "repertoire"} aria-controls="gig-repertoire-panel" onClick={() => setMobilePanel("repertoire")}><Plus aria-hidden="true" size={16} /> Add songs <span>{available.length}</span></button>
+        </div>}
+        <section id="gig-setlist-panel" className="workspace-panel space-y-4" aria-labelledby="setlist-title" data-mobile-active={!isAdmin || mobilePanel === "setlist"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="setlist-title" className="text-lg font-semibold">Gig Setlist</h2>
+            <h2 id="setlist-title" className="text-lg font-semibold"><span className="gig-setlist-emblem"><ListMusic aria-hidden="true" size={16} /></span>Gig Setlist</h2>
             <span className="text-sm text-zinc-400">{songs.length} {songs.length === 1 ? "song" : "songs"}</span>
           </div>
           {isAdmin && songs.length > 1 && (
-            <p className="text-sm text-zinc-400">Drag the handles or use the arrow buttons to move songs. Save the order when you’re done.</p>
+            <p className="text-sm text-zinc-400"><span className="hidden md:inline">Drag the handles or use the arrow buttons to move songs. Save the order when you’re done.</span><span className="md:hidden">Drag or use arrows to reorder. Save when done.</span></p>
           )}
           {draft && (
             <div className="space-y-3 rounded-lg border border-brand-500/30 bg-brand-500/10 p-3">
@@ -295,8 +300,8 @@ function GigSetlist({ gigId }: { gigId: string }) {
         </section>
 
         {isAdmin && (
-          <section className="workspace-panel space-y-4" aria-labelledby="setlist-picker-title">
-            <h2 id="setlist-picker-title" className="text-lg font-semibold">Add From Repertoire</h2>
+          <section id="gig-repertoire-panel" className="workspace-panel space-y-4" aria-labelledby="setlist-picker-title" data-mobile-active={mobilePanel === "repertoire"}>
+            <h2 id="setlist-picker-title" className="text-lg font-semibold"><span className="gig-setlist-emblem"><Music aria-hidden="true" size={16} /></span>Add From Repertoire</h2>
             {availableSongs.length === 0 ? (
               <p className="text-sm text-zinc-400">Your repertoire is empty. <Link href="/dashboard/repertoire" className="text-brand-300 underline">Add Songs To The Repertoire</Link></p>
             ) : available.length === 0 ? (
