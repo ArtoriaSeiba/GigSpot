@@ -1,7 +1,7 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Calendar, GripVertical, ListMusic, MessageCircle, Music, NotebookPen, Play, Plus, Trash2 } from "lucide-react";
+import { use, useEffect, useState, useSyncExternalStore } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, Calendar, GripVertical, ListMusic, MessageCircle, Moon, Music, NotebookPen, Play, Plus, Sun, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { formatGigDate } from "@/lib/gig-calendar";
 import { Reorder, useDragControls } from "framer-motion";
@@ -11,6 +11,30 @@ import { SongRehearsalDetails } from "@/components/song-rehearsal-details";
 import type { SongRehearsal } from "@/lib/song-rehearsal";
 import { buildWhatsAppUrl, formatGigCallSheet } from "@/lib/utils";
 import { matchesSongSearch, WorkspaceRequestError, workspaceErrorMessage, workspaceMutation, workspaceRequest, type BandRole } from "@/lib/workspace-requests";
+
+const themeKey = "gigspot.gig-setlist-theme";
+const themeChange = "gigspot-gig-theme-change";
+let lightTheme = false;
+
+function subscribeToGigTheme(notify: () => void) {
+  window.addEventListener(themeChange, notify);
+  window.addEventListener("storage", notify);
+  return () => {
+    window.removeEventListener(themeChange, notify);
+    window.removeEventListener("storage", notify);
+  };
+}
+
+function getGigTheme() {
+  try { return localStorage.getItem(themeKey) === "light"; }
+  catch { return lightTheme; }
+}
+
+function toggleGigTheme() {
+  lightTheme = !getGigTheme();
+  try { localStorage.setItem(themeKey, lightTheme ? "light" : "dark"); } catch {}
+  window.dispatchEvent(new Event(themeChange));
+}
 
 type Song = SongRehearsal & { id: string; artist: string | null };
 type SetlistSong = { id: string; order: number; song: Song };
@@ -89,6 +113,7 @@ export default function GigSetlistPage({ params }: { params: Promise<{ gigId: st
 }
 
 function GigSetlist({ gigId }: { gigId: string }) {
+  const light = useSyncExternalStore(subscribeToGigTheme, getGigTheme, () => false);
   const [state, setState] = useState<SetlistState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
@@ -230,7 +255,7 @@ function GigSetlist({ gigId }: { gigId: string }) {
   }
 
   return (
-    <div className="space-y-6 max-md:space-y-3">
+    <div className="gig-detail space-y-6 max-md:space-y-3" data-gig-theme={light ? "light" : "dark"}>
       <Link href="/dashboard/gigs" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-zinc-300 hover:text-white">
         <ArrowLeft aria-hidden="true" className="size-4" /> Back To Gigs
       </Link>
@@ -254,9 +279,13 @@ function GigSetlist({ gigId }: { gigId: string }) {
             <MessageCircle aria-hidden="true" className="size-4" /> Share call sheet
           </a>
         </div>
+        <button type="button" className="gig-theme-toggle workspace-secondary" onClick={toggleGigTheme}>
+          {light ? <Moon aria-hidden="true" size={16} /> : <Sun aria-hidden="true" size={16} />}
+          {light ? "Dark mode" : "Light mode"}
+        </button>
       </header>
 
-      <div className={`grid items-stretch gap-4 ${isAdmin ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+      <div className={`gig-detail-panels grid items-stretch gap-4 ${isAdmin ? "gig-detail-panels-editable" : ""}`}>
         {isAdmin && <div className="gig-mobile-tabs" aria-label="Gig setlist panels">
           <button type="button" aria-pressed={mobilePanel === "setlist"} aria-controls="gig-setlist-panel" onClick={() => setMobilePanel("setlist")}><ListMusic aria-hidden="true" size={16} /> Setlist <span>{songs.length}</span></button>
           <button type="button" aria-pressed={mobilePanel === "repertoire"} aria-controls="gig-repertoire-panel" onClick={() => setMobilePanel("repertoire")}><Plus aria-hidden="true" size={16} /> Add songs <span>{available.length}</span></button>

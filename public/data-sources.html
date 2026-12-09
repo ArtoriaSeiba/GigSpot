@@ -1,23 +1,59 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta name="color-scheme" content="only dark">
-    <meta name="theme-color" content="#101014">
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>GigSpot Data Sources</title>
-    <style>
-      :root { color-scheme: dark; color-scheme: only dark; }
-      body { margin: 0; background: #101017; color: #f4f2fa; font: 1rem/1.6 system-ui, sans-serif; }
-      main { max-width: 38rem; margin: 4rem auto; padding: 0 1.5rem; }
-      a { color: #ded1ff; text-underline-offset: 0.2em; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>GigSpot Data Sources</h1>
-      <p>GigSpot uses <a href="https://getsongbpm.com/">GetSongBPM</a> to look up a recording’s original key and tempo.</p>
-      <p><a href="/">Back To GigSpot</a></p>
-    </main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101014">
+  <title>Data sources and API credits | GigSpot</title>
+  <style>
+    :root { color-scheme: only dark; }
+    body { margin: 0; background: #101014; color: #f4f0e8; font: 1rem/1.6 system-ui, sans-serif; }
+    main { width: min(42rem, calc(100% - 2rem)); margin: clamp(1.5rem, 7vw, 4rem) auto; }
+    a { color: #f3b65b; text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid #f3b65b; outline-offset: 4px; }
+    header { margin: 1.5rem 0; }
+    .eyebrow { color: #f3b65b; font: 700 .75rem/1.5 ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: .3rem 0 .6rem; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.13; letter-spacing: -.04em; }
+    h2 { margin: 0; font-size: 1rem; }
+    p { margin: .35rem 0 0; color: #c7bec1; }
+    section { margin-block: .9rem; padding: 1rem 1.2rem; border: 1px solid #413433; border-radius: 1rem; background: #1c1b22; }
+    ul { padding-left: 1.15rem; margin-bottom: 0; }
+    li + li { margin-top: .45rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/">&larr; Back to GigSpot</a>
+    <header>
+      <p class="eyebrow">GigSpot / Credits</p>
+      <h1>Data sources and API credits</h1>
+      <p>External services and data that support GigSpot features. Optional integrations depend on how the app is configured.</p>
+    </header>
+    <section aria-labelledby="catalog">
+      <h2 id="catalog">Song lookup</h2>
+      <ul>
+        <li><a href="https://www.apple.com/itunes/">Apple iTunes Search</a> provides recording metadata such as artist, album, release year and duration.</li>
+        <li><a href="https://freqblog.com/">FreqBlog</a> and <a href="https://getsongbpm.com/">GetSongBPM</a> provide key and tempo lookups when configured.</li>
+      </ul>
+    </section>
+    <section aria-labelledby="charts">
+      <h2 id="charts">Chord charts and rehearsal</h2>
+      <ul>
+        <li><a href="https://www.ultimate-guitar.com/">Ultimate Guitar</a> and <a href="https://www.malaykord.com/">Malaykord</a> are sources for supported chart links supplied by band admins.</li>
+        <li><a href="https://github.com/tombatossals/chords-db">Chords DB</a> is the bundled open-source guitar fingering dataset. <a href="https://github.com/google-ai-edge/mediapipe">MediaPipe</a> runs hand tracking in the browser.</li>
+        <li><a href="https://music.ai/">Music AI</a> supports optional recording analysis when configured.</li>
+      </ul>
+    </section>
+    <section aria-labelledby="services">
+      <h2 id="services">Sign-in, scheduling and delivery</h2>
+      <ul>
+        <li><a href="https://accounts.google.com/">Google Sign-In</a> authenticates users, and <a href="https://calendar.google.com/">Google Calendar</a> syncs gigs when a musician connects their calendar.</li>
+        <li>Password reset emails use the configured delivery service: <a href="https://www.brevo.com/">Brevo</a>, <a href="https://resend.com/">Resend</a>, or SMTP.</li>
+        <li>Uploaded media is stored with the configured S3-compatible object storage provider.</li>
+        <li><a href="https://www.whatsapp.com/">WhatsApp</a> opens a user-controlled sharing link for call sheets. GigSpot does not send the message for you.</li>
+      </ul>
+    </section>
+  </main>
+</body>
 </html>
