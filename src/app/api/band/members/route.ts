@@ -50,7 +50,11 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Check the member, role and instrument." }, { status: 400 });
     }
 
-    const targetMember = await prisma.bandMember.findUnique({
+    return await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM Band WHERE id = ${currentUserContext.bandId} FOR UPDATE`;
+    const current = await tx.bandMember.findUnique({ where: { id: currentUserContext.id } });
+    if (!current) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const targetMember = await tx.bandMember.findUnique({
       where: { id: memberId }
     });
 
@@ -62,7 +66,7 @@ export async function PUT(req: Request) {
 
     // Only admins can change roles, and they cannot change their own role here
     if (role && role !== targetMember.bandRole) {
-      if (currentUserContext.bandRole !== "ADMIN") {
+      if (current.bandRole !== "ADMIN") {
         return NextResponse.json({ error: "Only admins can change roles" }, { status: 403 });
       }
       if (targetMember.userId === session.user.id) {
@@ -73,7 +77,7 @@ export async function PUT(req: Request) {
 
     // Admins can change anyone's instrument, or users can change their own
     if (instrument !== undefined) {
-      if (currentUserContext.bandRole === "ADMIN" || targetMember.userId === session.user.id) {
+      if (current.bandRole === "ADMIN" || targetMember.userId === session.user.id) {
         updateData.instrument = instrument?.trim() || null;
       } else {
         return NextResponse.json({ error: "Cannot change another member's instrument" }, { status: 403 });
@@ -81,7 +85,7 @@ export async function PUT(req: Request) {
     }
 
     if (Object.keys(updateData).length > 0) {
-      const updated = await prisma.bandMember.update({
+      const updated = await tx.bandMember.update({
         where: { id: memberId },
         data: updateData
       });
@@ -89,6 +93,7 @@ export async function PUT(req: Request) {
     }
 
     return NextResponse.json({ success: true, member: targetMember });
+    });
   } catch (error) {
     console.error("Update member error", error);
     return NextResponse.json({ error: "Failed to update member" }, { status: 500 });
@@ -183,17 +188,19 @@ export async function DELETE(req: Request) {
         return NextResponse.json({ error: "You cannot remove yourself" }, { status: 400 });
       }
 
-      await prisma.bandMember.delete({
+      return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM Band WHERE id = ${adminContext.bandId} FOR UPDATE`;
+      const current = await tx.bandMember.findUnique({ where: { id: adminContext.id } });
+      if (current?.bandRole !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const removed = await tx.bandMember.deleteMany({
         where: {
-          userId_bandId: {
-            userId,
-            bandId: adminContext.bandId
-          }
+          userId, bandId: adminContext.bandId
         }
       });
 
+      if (!removed.count) return NextResponse.json({ error: "Member not found" }, { status: 404 });
       // Send kick notification
-      await prisma.notification.create({
+      await tx.notification.create({
         data: {
           userId,
           title: "Removed from Band",
@@ -202,6 +209,7 @@ export async function DELETE(req: Request) {
       });
 
       return NextResponse.json({ success: true });
+      });
     }
 
     return NextResponse.json({ error: "Provide a member or invite." }, { status: 400 });
@@ -210,3 +218,5 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Failed to remove member" }, { status: 500 });
   }
 }
+
+

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { Band } from "@prisma/client";
-import { Loader2, Save, Trash2, IdCard, Link2 } from "lucide-react";
+import { Loader2, Save, Trash2, IdCard, Link2, LogOut } from "lucide-react";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
 import toast from "react-hot-toast";
 import Image from "next/image";
@@ -18,6 +18,9 @@ export default function BandProfilePage() {
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [canLeave, setCanLeave] = useState(false);
   const [isDisbanding, setIsDisbanding] = useState(false);
   const [isDisbandModalOpen, setIsDisbandModalOpen] = useState(false);
   const [confirmBandName, setConfirmBandName] = useState("");
@@ -48,12 +51,13 @@ export default function BandProfilePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    workspaceRequest<{ band: Band; role: string; requiresPassword: boolean }>(
+    workspaceRequest<{ band: Band; role: string; requiresPassword: boolean; canLeave: boolean }>(
       "/api/band/profile", "Could not load the band profile.", { signal: controller.signal },
     )
-      .then(({ band, role, requiresPassword }) => {
+      .then(({ band, role, requiresPassword, canLeave }) => {
         if (controller.signal.aborted) return;
         setRole(role);
+        setCanLeave(canLeave);
         setSavedBand({ id: band.id, name: band.name, requiresPassword });
         setFormData({
           name: band.name ?? "",
@@ -174,6 +178,22 @@ export default function BandProfilePage() {
     }
   };
 
+  const handleLeave = async () => {
+    if (leaving || !canLeave) return;
+    setLeaving(true);
+    try {
+      await workspaceRequest("/api/band/leave", "Could not leave the band.", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bandId: savedBand.id }),
+      });
+      toast.success("You left the band.");
+      setLeaveOpen(false);
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not leave the band.");
+    } finally { setLeaving(false); }
+  };
   if (isLoading) {
     return (
       <div className="space-y-8 animate-pulse relative pb-24 max-md:space-y-4 max-md:pb-0">
@@ -365,38 +385,45 @@ export default function BandProfilePage() {
               />
             </div>
           </div>
+
           <div className={`band-social-art ${identityStyles.bandWave}`} aria-hidden="true">
             <svg viewBox="0 0 184 56" className="band-social-wave" fill="none">
               <path d="M2 28h180" stroke="currentColor" opacity=".22" />
               <path d="M12 25v6m10-9v12m10-15v18m10-17v16m10-26v36m10-29v22m10-35v48m10-39v30m10-27v24m10-38v52m10-41v30m10-25v20m10-28v36m10-31v26m10-21v16m10-14v12m10-9v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </div>
+          {role === "ADMIN" && <div className="hidden sm:flex justify-end mt-3"><button type="submit" className="workspace-primary w-full" disabled={isSaving}>{isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save changes</button></div>}
         </div>
 
-        {role === "ADMIN" && (
-          <div className="flex justify-end setroom-save-actions max-md:pt-2">
-            <button
-              type="submit" disabled={isSaving}
-              className="workspace-primary"
-            >
-              {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-              Save changes
-            </button>
+        <section className="col-span-full space-y-3 border-t border-white/10 pt-4" aria-label="Band membership">
+          <div className={role === "ADMIN" ? "grid grid-cols-2 gap-3" : "grid grid-cols-1"}>
+            {role === "ADMIN" && <div className="flex min-w-0 flex-col justify-between gap-3 xl:flex-row xl:items-center rounded-xl border border-red-400/25 bg-red-950/20 p-3 sm:p-4">
+              <div><span className="mb-2 inline-flex size-9 items-center justify-center rounded-lg bg-red-400/10 text-red-300"><Trash2 className="size-5" aria-hidden="true" /></span><h3 className="text-sm font-bold text-red-200">Disband band</h3><p className="mt-1 text-xs text-zinc-400">Permanently delete the band and all its data.</p></div>
+              <button type="button" className="workspace-secondary !border-red-400/30 !text-red-200 !px-2 w-full xl:w-auto xl:shrink-0 xl:min-w-32" disabled={isSaving} aria-haspopup="dialog" onClick={() => setIsDisbandModalOpen(true)}>Disband band</button>
+            </div>}
+            <div className="flex min-w-0 flex-col justify-between gap-3 xl:flex-row xl:items-center rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 sm:p-4">
+              <div><span className="mb-2 inline-flex size-9 items-center justify-center rounded-lg bg-amber-400/10 text-amber-300"><LogOut className="size-5" aria-hidden="true" /></span><h3 className="text-sm font-bold text-white">Leave band</h3><p className="mt-1 text-xs text-zinc-400">End your membership. The band stays intact.</p></div>
+              <button type="button" className="workspace-secondary !px-2 w-full xl:w-auto xl:shrink-0 xl:min-w-32" disabled={!canLeave || isSaving} onClick={() => setLeaveOpen(true)} aria-haspopup="dialog">Leave band</button>
+            </div>
+            {role === "ADMIN" && <div className="col-span-2 flex items-center justify-end sm:hidden"><button type="submit" className="workspace-primary w-full sm:w-auto sm:min-w-44" disabled={isSaving}>{isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save changes</button></div>}
           </div>
-        )}
-
-        {role === "ADMIN" && (
-          <div className="band-profile-disband col-span-full flex flex-wrap items-center justify-between gap-x-3 border-t border-white/8 pt-1 text-xs text-zinc-400">
-            <span id="band-disband-warning">Disbanding permanently deletes the band and its data.</span>
-            <button type="button" aria-haspopup="dialog" aria-describedby="band-disband-warning" onClick={() => setIsDisbandModalOpen(true)}
-              className="workspace-secondary band-disband-button">
-              Disband band
-            </button>
-          </div>
-        )}
+          {!canLeave && <p className="text-xs text-amber-300">You are the only admin. Make another member an admin before leaving.</p>}
+        </section>
         </div>
       </form>}
 
+      {leaveOpen && (
+        <WorkspaceDialog title="Leave this band?" tone="danger" busy={leaving} onDismiss={() => setLeaveOpen(false)}>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-300">You will lose access to <strong className="text-white">{savedBand.name}</strong>. Its gigs, songs and other band data will remain available to its members.</p>
+            <p className="rounded-lg border border-white/10 p-3 text-sm text-zinc-400">To return, you will need to join the band again.</p>
+            <div className="dialog-actions">
+              <button type="button" className="workspace-secondary" disabled={leaving} onClick={() => setLeaveOpen(false)}>Cancel</button>
+              <button type="button" className="workspace-danger" disabled={leaving} onClick={handleLeave}>{leaving ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />} Leave band</button>
+            </div>
+          </div>
+        </WorkspaceDialog>
+      )}
       {/* Disband Confirmation Modal */}
       {isDisbandModalOpen && (
         <WorkspaceDialog title="Disband this band?" busy={isDisbanding} tone="danger" onDismiss={() => {

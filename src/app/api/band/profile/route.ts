@@ -82,6 +82,7 @@ export async function DELETE(req: Request) {
     }
 
     const band = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM Band WHERE id = ${bandId} FOR UPDATE`;
       const members = await tx.bandMember.findMany({
         where: { bandId, userId: { not: userId } },
         select: { userId: true },
@@ -127,5 +128,7 @@ export async function GET() {
     where: { id: userId }, select: { password: true },
   }) : null;
 
-  return NextResponse.json({ band: member.band, role: member.bandRole, requiresPassword: Boolean(user?.password) });
+  const canLeave = member.bandRole !== "ADMIN" || await prisma.bandMember.count({ where: { bandId: member.bandId, bandRole: "ADMIN" } }) > 1;
+  return NextResponse.json({ band: member.band, role: member.bandRole, requiresPassword: Boolean(user?.password), canLeave });
 }
+
