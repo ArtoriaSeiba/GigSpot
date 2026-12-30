@@ -1,7 +1,30 @@
-# GigSpot
+# GigSpot — Full-Stack Gig Management & WebAR Rehearsal
 
-GigSpot is a band workspace for gigs, setlists, rehearsals, tasks, gear and finances. Camera tracking and the rehearsal tuner run in the browser.
+A role-based band operations workspace combining gig scheduling, repertoire, gear & task tracking, finances, a live **Stage View**, and browser-based **WebAR guitar rehearsal** (ArUco fretboard calibration + MediaPipe hand tracking).
 
+<p>
+  <a href="https://mygigspot.vercel.app/dashboard">
+    <img src="https://img.shields.io/badge/Live_Dashboard-mygigspot.vercel.app-166D45?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Dashboard" />
+  </a>
+  <img src="https://img.shields.io/badge/Next.js-TypeScript-182C25?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js & TypeScript" />
+  <img src="https://img.shields.io/badge/Prisma-MySQL-0A66C2?style=for-the-badge&logo=prisma&logoColor=white" alt="Prisma & MySQL" />
+  <img src="https://img.shields.io/badge/WebAR-MediaPipe_+_ArUco-F2B705?style=for-the-badge" alt="WebAR MediaPipe and ArUco" />
+</p>
+
+## Key Features
+
+- **Band Workspace & RBAC** — Shared workspaces for gigs, setlists, rehearsals, tasks, gear checklists, and band finances.
+- **WebAR Rehearsal Studio** — Real-time browser guitar fretboard calibration using ArUco markers and MediaPipe hand tracking.
+- **Live Stage View** — Clean performance screen with chord charts, tempo autoscroll (20–400 BPM), and quick setlist drawer.
+- **Normalized Database** — Relational MySQL schema managed via Prisma migrations with connection pooling and production security practices.
+
+## Screenshots (Internal App Views)
+
+| Band Dashboard | WebAR Rehearsal Studio | Stage View |
+| :---: | :---: | :---: |
+| ![GigSpot Band Dashboard](docs/screenshots/dashboard.jpg) | ![GigSpot WebAR Rehearsal](docs/screenshots/webar.jpg) | ![GigSpot Stage View](docs/screenshots/stage-view.jpg) |
+
+---
 ## Local development
 
 Use Node.js 22.14 or later and MySQL 8. Copy [.env.example](.env.example) to `.env`, create an empty database, and set these values.
